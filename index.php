@@ -193,7 +193,12 @@ function verkleinert(string $pfad, int $max): ?string
     return $ziel;
 }
 
-/** Liest die gleichnamige .txt-Datei zu einem Bild: Zeilen der Form "Schlüssel: Wert". */
+/**
+ * Liest die gleichnamige .txt-Datei zu einem Bild.
+ * Zeile 1 = Titel, Zeile 2 = Unterzeile (beides ohne Schlüssel), danach optional Freitext
+ * und Zeilen der Form "Schlüssel: Wert". Beginnt die Datei mit einem bekannten Schlüssel
+ * (zum Beispiel "Titel: ..."), gilt das ältere Format nur mit Schlüsseln.
+ */
 function lese_info(string $bild): array
 {
     $stamm = preg_replace('/\.[^.]+$/', '', $bild);
@@ -207,20 +212,33 @@ function lese_info(string $bild): array
     if ($txt === null) {
         return [];
     }
+    $zeilen = array_values(array_filter(
+        array_map('trim', preg_split('/\R/u', lade_text($txt))),
+        fn($z) => $z !== ''
+    ));
     $felder = [];
     $aktuell = null;
-    foreach (preg_split('/\R/u', lade_text($txt)) as $zeile) {
-        if (preg_match('/^\s*(\p{L}[\p{L}\p{N} _-]{0,24})\s*:\s*(.*)$/u', $zeile, $m)) {
+    $schluessel = '/^(\p{L}[\p{L}\p{N} _-]{0,24})\s*:\s*(.*)$/u';
+    $alt = isset($zeilen[0]) && preg_match($schluessel, $zeilen[0], $m)
+        && in_array(FELD_ALIAS[mb_strtolower(trim($m[1]))] ?? mb_strtolower(trim($m[1])), ['titel', 'jahr', 'masse', 'technik', 'text'], true);
+    if (!$alt) {
+        $felder['titel'] = array_shift($zeilen) ?? '';
+        if ($zeilen) {
+            $felder['untertitel'] = array_shift($zeilen);
+        }
+    }
+    foreach ($zeilen as $zeile) {
+        if (preg_match($schluessel, $zeile, $m)) {
             $k = mb_strtolower(trim($m[1]));
             $k = FELD_ALIAS[$k] ?? $k;
             $felder[$k] = trim($m[2]);
             $aktuell = $k;
-        } elseif (trim($zeile) !== '') {
+        } else {
             // Zeile ohne Schlüssel: gehört zum vorherigen Feld (oder ist freier Text)
             $aktuell ??= 'text';
             $felder[$aktuell] = isset($felder[$aktuell]) && $felder[$aktuell] !== ''
-                ? $felder[$aktuell] . "\n" . trim($zeile)
-                : trim($zeile);
+                ? $felder[$aktuell] . "\n" . $zeile
+                : $zeile;
         }
     }
     return $felder;
@@ -245,13 +263,19 @@ function sammle(string $verz, string $basis, string $katOrdner): array
             [$bw, $bh] = [$bh, $bw];
         }
         $f = lese_info($p);
-        $meta = array_filter([$f['jahr'] ?? '', $f['masse'] ?? '', $f['technik'] ?? ''], fn($v) => $v !== '');
+        $meta = ($f['untertitel'] ?? '') !== ''
+            ? [$f['untertitel']]
+            : array_filter([$f['jahr'] ?? '', $f['masse'] ?? '', $f['technik'] ?? ''], fn($v) => $v !== '');
+        $jahr = $f['jahr'] ?? '';
+        if ($jahr === '' && preg_match('~(?<![\d/])((?:1[5-9]|20)\d{2}(?:\s*(?:/|bis)\s*\d{2,4})?)\s*$~u', $f['untertitel'] ?? '', $jm)) {
+            $jahr = $jm[1]; // endet die Unterzeile mit einem Jahr, zeigt die Übersicht es neben dem Titel
+        }
         $text = [];
         if (!empty($f['text'])) {
             $text[] = $f['text'];
         }
         foreach ($f as $k => $v) {
-            if ($v !== '' && !in_array($k, ['titel', 'jahr', 'masse', 'technik', 'text'], true)) {
+            if ($v !== '' && !in_array($k, ['titel', 'untertitel', 'jahr', 'masse', 'technik', 'text'], true)) {
                 $text[] = mb_convert_case($k, MB_CASE_TITLE) . ': ' . $v;
             }
         }
@@ -260,7 +284,7 @@ function sammle(string $verz, string $basis, string $katOrdner): array
             'v'     => filemtime($p),
             'ratio' => round($bw / $bh, 4),
             'titel' => ($f['titel'] ?? '') !== '' ? $f['titel'] : schoen(pathinfo($n, PATHINFO_FILENAME)),
-            'jahr'  => $f['jahr'] ?? '',
+            'jahr'  => $jahr,
             'meta'  => implode(' · ', $meta),
             'text'  => implode("\n", $text),
             'kat'   => $katOrdner === '' ? '' : schoen($katOrdner),
@@ -321,7 +345,10 @@ if ($aktiv === 'werke' && $basis) {
         $werke = array_merge($werke, sammle($basis . DIRECTORY_SEPARATOR . $n, $basis, $n));
     }
 }
-$rubriken = array_values(array_unique(array_filter(array_column($werke, 'kat'), fn($k) => $k !== '')));
+$gruppen = []; // Rubrikname => Werke, Bilder ohne Rubrik zuerst
+foreach ($werke as $w) {
+    $gruppen[$w['kat']][] = $w;
+}
 $impressum = is_file(__DIR__ . '/impressum.html');
 $seitentitel = $aktiv === 'werke' ? $titel : SEITEN[$aktiv][0] . ' · ' . $titel;
 ?>
@@ -351,14 +378,11 @@ h1 a{text-decoration:none}
 .seiten a{font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;color:var(--mut);padding:3px 0;border-bottom:1px solid transparent}
 .seiten a:hover{color:var(--fg)}
 .seiten a[aria-current=page]{color:var(--fg);border-bottom-color:var(--fg)}
-.filter{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 24px}
-.filter button{font:inherit;font-size:14px;background:none;border:0;border-bottom:1px solid transparent;padding:0;color:var(--mut);cursor:pointer}
-.filter button:hover{color:var(--fg)}
-.filter button[aria-pressed=true]{color:var(--fg);border-bottom-color:var(--fg)}
+.gruppe+.gruppe{margin-top:64px}
+.rubrik{font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--fg);margin:0 0 20px}
 .galerie{display:flex;flex-wrap:wrap;gap:clamp(14px,2vw,28px)}
 .galerie::after{content:"";flex-grow:1000000}
 .item{flex-grow:calc(var(--r)*100);flex-shrink:1;flex-basis:calc(var(--r)*var(--h));color:inherit;text-decoration:none;display:block}
-.item[hidden]{display:none}
 .item img{display:block;width:100%;height:auto;aspect-ratio:var(--r);background:var(--ph);transition:opacity .25s}
 .item:hover img,.item:focus-visible img{opacity:.88}
 .item:focus-visible{outline:2px solid var(--fg);outline-offset:4px}
@@ -433,27 +457,26 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
 <?php if ($werkeTitel !== ''): ?>
   <h2 class="kopf"><?= h($werkeTitel) ?></h2>
 <?php endif; ?>
-<?php if (count($rubriken) > 1): ?>
-  <nav class="filter" aria-label="Rubriken">
-    <button type="button" data-kat="" aria-pressed="true">Alle</button>
-<?php foreach ($rubriken as $r): ?>
-    <button type="button" data-kat="<?= h($r) ?>" aria-pressed="false"><?= h($r) ?></button>
-<?php endforeach; ?>
-  </nav>
+<?php foreach ($gruppen as $rubrik => $gruppe): ?>
+  <section class="gruppe">
+<?php if ($rubrik !== ''): ?>
+    <h3 class="rubrik"><?= h((string) $rubrik) ?></h3>
 <?php endif; ?>
   <div class="galerie">
-<?php foreach ($werke as $w):
+<?php foreach ($gruppe as $w):
     $thumb = '?' . h(http_build_query(['i' => $w['rel'], 's' => 't', 'v' => $w['v']]));
     $gross = '?' . h(http_build_query(['i' => $w['rel'], 's' => 'l', 'v' => $w['v']]));
 ?>
     <a class="item" href="<?= $gross ?>" style="--r:<?= $w['ratio'] ?>"
-       data-kat="<?= h($w['kat']) ?>" data-titel="<?= h($w['titel']) ?>"
+       data-titel="<?= h($w['titel']) ?>"
        data-meta="<?= h($w['meta']) ?>" data-text="<?= h($w['text']) ?>">
       <img src="<?= $thumb ?>" alt="<?= h($w['titel']) ?>" loading="lazy" decoding="async">
       <figcaption><b><?= h($w['titel']) ?></b><span><?= h($w['jahr']) ?></span></figcaption>
     </a>
 <?php endforeach; ?>
   </div>
+  </section>
+<?php endforeach; ?>
 <?php endif; ?>
 <?php elseif (SEITEN[$aktiv][2] === 'zeitleiste'): ?>
   <div class="text zeit">
@@ -518,8 +541,6 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
   const lb = $('lb'), bild = $('bild');
   let liste = [], i = 0, zuletzt = null;
 
-  const sichtbar = () => items.filter(el => !el.hidden);
-
   function zeige() {
     const el = liste[i];
     bild.style.opacity = 0;
@@ -539,7 +560,7 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
     zeige();
   }
   function oeffnen(el) {
-    liste = sichtbar();
+    liste = items;
     i = liste.indexOf(el);
     zuletzt = document.activeElement;
     lb.classList.add('offen');
@@ -582,13 +603,6 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
     const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) weiter(dx < 0 ? 1 : -1);
   }, {passive: true});
-
-  // Rubriken filtern
-  document.querySelectorAll('.filter button').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('.filter button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    const k = b.dataset.kat;
-    items.forEach(el => { el.hidden = k !== '' && el.dataset.kat !== k; });
-  }));
 })();
 </script>
 <?php endif; ?>

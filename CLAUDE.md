@@ -24,7 +24,8 @@ index.php               gesamte Anwendung (Einstellungen, Funktionen, Bildauslie
 README.md               Anleitung für Menschen
 CLAUDE.md               diese Datei
 fonts/                  Noto Sans Variable (woff2: latin, latin-ext) und OFL-Lizenztext
-werke/                  Bilder und .txt dazu, Unterordner = Rubriken (eine Ebene tief)
+werke/                  Bilder und .txt dazu, Unterordner = Abschnitte (eine Ebene tief)
+werke/werke-editor.html Hilfsprogramm für Redakteure (lokal im Browser, nicht Teil der Website)
 werke/.htaccess         "Require all denied" (Apache 2.4): Originale nicht direkt abrufbar
 texte/vita.txt          Vita
 texte/ausstellungen.txt Ausstellungen
@@ -55,16 +56,17 @@ Der Ordner `werke` ist im Auslieferungsstand leer (nur `.htaccess`). Die echten 
 
 ### Werk-Textdatei (`werke/**/name.txt`, gleicher Basisname wie das Bild)
 
-- Suche nach `.txt`, `.TXT`, `.Txt`. Zeilenformat `Schlüssel: Wert` (Regex `^\s*(\p{L}[\p{L}\p{N} _-]{0,24})\s*:\s*(.*)$`), Schlüssel unabhängig von Groß-/Kleinschreibung.
+- Suche nach `.txt`, `.TXT`, `.Txt`. Leerzeilen entfallen. **Neues Format:** erste Zeile = Titel, zweite Zeile = Unterzeile (beide ohne Schlüssel), danach optionaler Freitext (`text`). Zeilen `Schlüssel: Wert` ab Zeile 3 werden weiter als Felder gelesen (Regex `^(\p{L}[\p{L}\p{N} _-]{0,24})\s*:\s*(.*)$`, Schlüssel unabhängig von Groß-/Kleinschreibung).
+- **Altformat:** Beginnt die erste Zeile mit einem Schlüssel aus `FELD_ALIAS` (zum Beispiel `Titel:`), wird die ganze Datei nur nach Schlüsseln gelesen (kein Positionsformat).
 - Normalisierung über `FELD_ALIAS`: `titel` (title, name), `jahr` (year, datum, entstehungsjahr), `masse` (maße, größe, format, abmessungen, maß), `technik` (material, medium), `text` (beschreibung, notiz, anmerkung).
 - Zeilen ohne Schlüssel hängen als neue Zeile an das vorherige Feld (oder bilden `text`, wenn noch keines existiert).
-- Anzeige: Titel (Fallback `schoen(Dateiname)`), Meta-Zeile `jahr · masse · technik` (nur vorhandene), darunter `text` und alle unbekannten Schlüssel als `Schlüssel: Wert`.
+- Anzeige: Titel (Fallback `schoen(Dateiname)`), Unterzeile (endet sie mit einem Jahr wie `2019`, `1982/83` oder `2018 bis 2020`, erscheint dieses als `jahr` in der Rasterbeschriftung; im Altformat stattdessen `jahr · masse · technik` als Meta-Zeile, nur vorhandene), darunter `text` und alle unbekannten Schlüssel als `Schlüssel: Wert`.
 
 ### Bilder und Ordner
 
 - Sortierung `natcasesort` nach Dateiname. Erst Bilder direkt in `werke/`, dann je Unterordner (ebenfalls `natcasesort`). Nur **eine** Unterordner-Ebene.
 - Namen mit führendem Punkt werden ignoriert (Datei und Ordner). Das ist der dokumentierte Weg, ein Werk auszublenden.
-- Unterordnername (durch `schoen()` bereinigt) = Rubrik. Die Rubrikauswahl erscheint nur bei **mindestens zwei** Rubriken. Bilder im Wurzelordner haben keine Rubrik und sind nur unter "Alle" sichtbar.
+- Unterordnername (durch `schoen()` bereinigt) = Abschnitt: `<section class="gruppe">` mit `h3.rubrik` und eigenem `.galerie`, auch bei nur einem Unterordner. Bilder im Wurzelordner bilden den ersten Abschnitt ohne Überschrift. Es gibt keine Rubrikauswahl (Filter) mehr.
 - Seitenverhältnis aus `getimagesize`, bei EXIF-Orientierung 5 bis 8 vertauscht (für das Layout).
 
 ### Vita und Ausstellungen (`parse_zeitleiste`)
@@ -85,6 +87,14 @@ Zeilenweise, nach `lese_zeilen()` (Leerzeilen und Zeilen mit `//` am Anfang entf
 - Zeile ohne gültige http(s)-Adresse: normaler Absatz (zum Beispiel Literaturangaben). Das ist gewollt und kein Fehler.
 - Ausgabe öffnet in neuem Tab mit `rel="noopener noreferrer"`.
 
+### Werke-Editor (`werke/werke-editor.html`)
+
+- Einzelne HTML-Datei, nur lokal im Browser benutzt (Doppelklick, `file://`), keine Verbindung ins Netz. Liegt in `werke`, ist online durch `werke/.htaccess` nicht abrufbar. Die Website ignoriert sie, weil sie nur Bilder einliest.
+- Chrome und Edge: File System Access API (`showDirectoryPicker`, Schreibzugriff), schreibt `name.txt` direkt neben das Bild (eine vorhandene Namensvariante wie `.TXT` bleibt erhalten). Andere Browser: Ordner über `<input webkitdirectory>`, Speichern als Download.
+- Liest Neuformat und Altformat (Altformat wird beim Speichern ins Neuformat umgewandelt: Unterzeile = `Technik, Maße, Jahr`, Rest in die Beschreibung). Der Titel darf nicht mit einem Schlüssel aus dem Altformat beginnen (zum Beispiel `Name:`), sonst würde `lese_info()` die Datei als Altformat lesen. Bei Beschreibung ist eine Unterzeile Pflicht, weil Leerzeilen beim Einlesen entfallen.
+- Ordnerstruktur wie die Website: Bilder im Hauptordner, dann eine Unterordner-Ebene, Namen mit Punkt am Anfang werden ignoriert. Drag and drop kopiert Bilder in den gewählten Ordner (ohne Überschreiben, bei gleichem Namen wird `_2` angehängt).
+- Änderungen am Dateiformat der Werk-Textdateien müssen hier mitgezogen werden (`lies()`, `speichern()`, `ALIAS`).
+
 ## Bildverarbeitung und Caching
 
 - `verkleinert($pfad, $max)`: erzeugt `cache/<md5(pfad|mtime|max)>.jpg` (JPEG, Qualität 86, progressiv), längste Seite höchstens `$max`, nie hochskaliert. Transparenz wird auf Weiß gesetzt. EXIF-Rotation für 3, 6, 8 (gespiegelte Varianten 2, 4, 5, 7 werden nicht korrigiert). Schreiben über temporäre Datei und `rename`.
@@ -104,8 +114,8 @@ Zeilenweise, nach `lese_zeilen()` (Leerzeilen und Zeilen mit `//` am Anfang entf
 
 - **Design-Tokens** (`:root`): `--bg #fff`, `--fg #111`, `--mut #6f6f6f`, `--line #e6e6e6`, `--ph #f1f1f1`, `--h clamp(150px,21vw,260px)`. Schrift `"Noto Sans"` (variabel, Gewichte 100 bis 900 aus zwei woff2-Dateien mit `unicode-range`, `font-display: swap`, Preload der latin-Datei). Titel Gewicht 300, Menü und Überschriften 13 px, Gewicht 500, Großbuchstaben, Laufweite .1em.
 - **Raster:** Flex-Wrap-"Justified"-Layout in reinem CSS. Pro Bild `--r` = Seitenverhältnis, `flex-grow: r*100`, `flex-basis: r*var(--h)`, `.galerie::after` mit sehr hohem `flex-grow` verhindert gestreckte letzte Zeile. Bild `aspect-ratio: var(--r)` gegen Layoutsprünge, `loading="lazy"`.
-- **Lightbox:** `#lb` Vollbild in Weiß. Bedienung: Pfeiltasten links/rechts, Esc, Schließen-Button, Klick oder Antippen der **linken Bildhälfte = zurück, rechten Bildhälfte = weiter** (Mauszeiger `w-resize`/`e-resize`), Wischen ab 50 px horizontal, Pfeil-Buttons nur ab 600 px Breite, Endlos-Umlauf, Nachbarbilder werden vorgeladen, Zähler `3 / 24`, Fokus wird beim Schließen zurückgesetzt, `html` bekommt `overflow:hidden`. Navigiert wird nur durch die **aktuell sichtbaren** (gefilterten) Bilder. Das Bild liegt absolut im `.rahmen` mit `object-fit: contain`.
-- **Rubrikfilter:** reines Client-Script, setzt `hidden` an `.item`. Ohne JavaScript sind alle Bilder sichtbar, und ein Klick öffnet die große Bilddatei direkt (Fallback über das `href` der Anker).
+- **Lightbox:** `#lb` Vollbild in Weiß. Bedienung: Pfeiltasten links/rechts, Esc, Schließen-Button, Klick oder Antippen der **linken Bildhälfte = zurück, rechten Bildhälfte = weiter** (Mauszeiger `w-resize`/`e-resize`), Wischen ab 50 px horizontal, Pfeil-Buttons nur ab 600 px Breite, Endlos-Umlauf, Nachbarbilder werden vorgeladen, Zähler `3 / 24`, Fokus wird beim Schließen zurückgesetzt, `html` bekommt `overflow:hidden`. Navigiert wird durch alle Bilder der Seite, über die Abschnitte hinweg. Das Bild liegt absolut im `.rahmen` mit `object-fit: contain`.
+- **Ohne JavaScript** öffnet ein Klick auf ein Bild die große Bilddatei direkt (Fallback über das `href` der Anker).
 - **Textseiten:** `.text` mit max. 860 px, `.zeit` als Grid (`9.5em` Jahresspalte, darunter Text), auf dem Handy einspaltig mit dem Jahr über dem Text.
 - Fußzeile: optionale E-Mail, optional Impressum-Link, `© <Jahr> <$copyright>`.
 
@@ -113,7 +123,7 @@ Zeilenweise, nach `lese_zeilen()` (Leerzeilen und Zeilen mit `//` am Anfang entf
 
 - Syntax: `php -l index.php`. Lokal: im Projektordner `php -S 127.0.0.1:8000`.
 - Zum Testen Beispielbilder in `werke/` (zwei Unterordner, ein PNG, ein Panorama, ein Hochformat) und Textdateien anlegen. Diese Testdaten nie ins Repository oder in die Auslieferung übernehmen.
-- Prüfen im Headless-Browser (Playwright Chromium), jeweils Desktop (1400 px) und Handy (390 px, mit Touch): Startseite, drei Textseiten, Lightbox (Öffnen, Pfeiltasten, Tippen links/rechts, Esc, Umlauf), Rubrikfilter, `?seite=gibtsnicht`, keine Konsolenfehler, keine 4xx-Antworten, kein horizontales Scrollen, PHP-Log ohne Warnungen.
+- Prüfen im Headless-Browser (Playwright Chromium), jeweils Desktop (1400 px) und Handy (390 px, mit Touch): Startseite, drei Textseiten, Lightbox (Öffnen, Pfeiltasten, Tippen links/rechts, Esc, Umlauf), Abschnitte mit Überschrift, `?seite=gibtsnicht`, keine Konsolenfehler, keine 4xx-Antworten, kein horizontales Scrollen, PHP-Log ohne Warnungen.
 - Nach CSS-Änderungen Screenshots ansehen, nicht nur Zahlen prüfen.
 
 ## Stolpersteine, die schon aufgetreten sind
@@ -158,7 +168,7 @@ Inhalte sind Entwürfe und müssen von den Eltern geprüft werden. Nichts davon 
 - `texte/links.txt`: aktiv sind Emsdettener Kunstverein, HDZeit-Artikel, Heimatfreunde Angelmodde (Startseite und Ausstellung "In Verbindung"), Wikipedia, Künstlersonderbund-Profil. Auskommentiert und ungeprüft: Galerie Simon Nolte, Galerie Nolte, ArtFacts (teils alte http-Adressen).
 - `$email` ist leer. Beispiel im Kommentar: `pablo@dornhege.com`.
 - Kein `impressum.html` vorhanden. Bei öffentlichem Betrieb mit Verkauf von Werken in Deutschland in der Regel erforderlich, ebenso eine Datenschutzerklärung, falls Kontaktformulare oder Dienste dazukommen (derzeit keine).
-- Offen: Wie die zweite Künstlerin bzw. der zweite Künstler eingebunden wird (Rubriken über Unterordner in `werke` sind vorbereitet, alternativ eigene Seite oder eigene Vita).
+- Offen: Wie die zweite Künstlerin bzw. der zweite Künstler eingebunden wird (Abschnitte über Unterordner in `werke` sind vorbereitet, alternativ eigene Seite oder eigene Vita).
 - Mögliche nächste Schritte, nur auf Anfrage: `deploy.sh` einrichten, Porträtfoto auf der Vita-Seite, Sortierung "neueste zuerst" als Option, Datenschutz-/Impressumsseiten, `sitemap.xml` und Vorschaubild für das Teilen (Open Graph).
 
 ## Arbeitsweise mit Pablo

@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Werke beschriften</title>
+<style>
+:root{--bg:#fff;--fg:#111;--mut:#6f6f6f;--line:#e6e6e6;--ph:#f1f1f1;--akzent:#b45309;--ok:#2f7d32}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 "Noto Sans",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:16px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line)}
+h1{font-size:13px;font-weight:500;text-transform:uppercase;letter-spacing:.1em;margin:0}
+#status{color:var(--mut);font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#status.warn{color:var(--akzent)}
+#status.ok{color:var(--ok)}
+button,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid #cfcfcf;border-radius:3px;padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--fg)}
+button.haupt{background:var(--fg);color:#fff;border-color:var(--fg)}
+button:disabled{opacity:.4;cursor:default}
+#start{max-width:620px;margin:8vh auto;padding:0 20px}
+#start p{margin:0 0 1em}
+#start .klein{color:var(--mut);font-size:13px}
+#app{flex:1;min-height:0;display:grid;grid-template-columns:290px 1fr}
+#app[hidden],#start[hidden]{display:none}
+aside{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.filter{padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:6px}
+.filter label{display:flex;gap:6px;align-items:center}
+#liste{overflow:auto;flex:1}
+#liste h2{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);margin:14px 14px 4px}
+.zeile{display:flex;gap:8px;align-items:center;width:100%;text-align:left;border:0;border-radius:0;padding:5px 14px;font-size:13px;background:none}
+.zeile:hover{background:var(--ph)}
+.zeile.aktiv{background:var(--ph);font-weight:500}
+.zeile .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zeile .m{width:1em;text-align:center;color:var(--mut)}
+.zeile .m.ok{color:var(--ok)}
+.zeile .m.neu{color:var(--akzent)}
+section{display:flex;flex-direction:column;min-width:0;min-height:0}
+#buehne{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--ph)}
+#buehne img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+#form{padding:14px 20px 16px;border-top:1px solid var(--line);display:grid;gap:10px;max-width:900px;width:100%}
+.feld label{display:block;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.1em;color:var(--mut)}
+.feld input,.feld textarea{width:100%;font:inherit;padding:7px 9px;border:1px solid #cfcfcf;border-radius:3px;background:#fff;color:var(--fg)}
+.feld textarea{resize:vertical;min-height:2.6em}
+.feld input:focus,.feld textarea:focus{outline:2px solid var(--fg);outline-offset:-1px}
+.hinweis{font-size:12px;color:var(--mut);margin-top:2px}
+.hinweis.warn{color:var(--akzent)}
+.knoepfe{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.knoepfe .dateiname{margin-left:auto;color:var(--mut);font-size:12px}
+#ablegen{display:none;position:fixed;inset:0;background:rgba(255,255,255,.92);align-items:center;justify-content:center;font-size:18px;z-index:5;border:3px dashed #999}
+#ablegen.an{display:flex}
+@media (max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:200px 1fr}aside{border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Werke beschriften</h1>
+  <button id="oeffnen" class="haupt">Ordner wählen</button>
+  <span id="status">Wähle den Ordner „werke“ aus.</span>
+</header>
+
+<div id="start">
+  <p><strong>So geht es:</strong> Auf „Ordner wählen“ klicken und den Ordner <em>werke</em> auswählen. Das Programm zeigt jedes Bild an. Darunter schreibst du den Titel (erste Zeile) und die Unterzeile (zweite Zeile), zum Beispiel <em>Öl auf Leinwand, 80 x 100 cm, 2019</em>. „Speichern und weiter“ legt die passende Textdatei neben das Bild und zeigt das nächste Bild.</p>
+  <p>Neue Bilder kann man auch in dieses Fenster ziehen. Sie werden in den Ordner kopiert.</p>
+  <p class="klein">Das Programm läuft nur auf diesem Computer. Es lädt nichts hoch und stellt keine Verbindung zum Internet her. Danach wie gewohnt per FileZilla auf den Webspace hochladen. Das direkte Speichern in den Ordner klappt in Chrome und Edge. In anderen Browsern werden die Textdateien stattdessen heruntergeladen und müssen von Hand in den Ordner gelegt werden.</p>
+</div>
+
+<div id="app" hidden>
+  <aside>
+    <div class="filter">
+      <label><input type="checkbox" id="nurOhne"> nur Bilder ohne Text</label>
+      <label id="ablegenWahl" hidden>Neue Bilder ablegen in: <select id="ziel"></select></label>
+    </div>
+    <div id="liste"></div>
+  </aside>
+  <section>
+    <div id="buehne"><img id="bild" alt=""></div>
+    <div id="form">
+      <div class="feld">
+        <label for="t">Titel (Zeile 1)</label>
+        <input id="t" autocomplete="off">
+        <div class="hinweis warn" id="titelWarn" hidden></div>
+      </div>
+      <div class="feld">
+        <label for="u">Unterzeile (Zeile 2)</label>
+        <input id="u" autocomplete="off" placeholder="Öl auf Leinwand, 80 x 100 cm, 2019">
+        <div class="hinweis">Endet sie mit einem Jahr (2019, 1982/83 oder 2018 bis 2020), steht das Jahr auch in der Bildübersicht.</div>
+      </div>
+      <div class="feld">
+        <label for="b">Beschreibung (optional)</label>
+        <textarea id="b" rows="2"></textarea>
+      </div>
+      <div class="hinweis" id="altHinweis" hidden>Diese Datei hat das ältere Format. Beim Speichern wird sie in das neue Format umgewandelt.</div>
+      <div class="knoepfe">
+        <button id="zurueck">◀ Zurück</button>
+        <button id="speichern" class="haupt">Speichern und weiter</button>
+        <button id="weiter">Überspringen ▶</button>
+        <span class="hinweis">Strg+Enter speichert, Alt+Pfeil blättert.</span>
+        <span class="dateiname" id="dateiname"></span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="ablegen">Bilder hier loslassen, um sie in den Ordner zu kopieren</div>
+<input type="file" id="ordnerInput" webkitdirectory multiple hidden>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const ENDUNGEN = /\.(jpe?g|png|webp|gif)$/i;
+const KEY = /^(\p{L}[\p{L}\p{N} _-]{0,24})\s*:\s*(.*)$/u;
+// Schlüssel, bei denen die Website eine Textdatei als "älteres Format" liest (siehe FELD_ALIAS in index.php)
+const ALIAS = {
+  title: 'titel', name: 'titel', titel: 'titel',
+  year: 'jahr', datum: 'jahr', entstehungsjahr: 'jahr', jahr: 'jahr',
+  'maße': 'masse', masse: 'masse', 'größe': 'masse', groesse: 'masse', format: 'masse', abmessungen: 'masse', 'maß': 'masse',
+  technik: 'technik', material: 'technik', medium: 'technik',
+  beschreibung: 'text', text: 'text', notiz: 'text', anmerkung: 'text'
+};
+const sortier = new Intl.Collator('de', {numeric: true, sensitivity: 'base'}).compare;
+const hatFs = () => 'showDirectoryPicker' in window;
+
+let modus = null;          // 'fs' (direkt schreiben) oder 'download'
+let wurzel = null;         // FileSystemDirectoryHandle
+let items = [];
+let aktuell = -1;
+let bearbeitet = new Map(); // Schlüssel => {t,u,b}, bleibt über ein erneutes Einlesen erhalten
+let bildUrl = null;
+
+function status(text, art) {
+  const s = $('status');
+  s.textContent = text;
+  s.className = art || '';
+}
+
+function schluesselWort(z) {
+  const m = z.match(KEY);
+  return m ? m[1].trim().toLowerCase() : null;
+}
+
+function decode(buf) {
+  let s;
+  try { s = new TextDecoder('utf-8', {fatal: true}).decode(buf); }
+  catch (e) { s = new TextDecoder('windows-1252').decode(buf); }
+  return s.replace(/^﻿/, '');
+}
+
+// Liest eine vorhandene Textdatei (neues oder älteres Format) in die drei Eingabefelder.
+function lies(text) {
+  const z = text.split(/\r\n|\r|\n/).map(s => s.trim()).filter(Boolean);
+  if (!z.length) return {t: '', u: '', b: '', alt: false};
+  const w = schluesselWort(z[0]);
+  if (w !== null && ALIAS[w]) {
+    const f = {};
+    const sonst = [];
+    let k = null;
+    for (const zeile of z) {
+      const m = zeile.match(KEY);
+      if (m) {
+        const roh = m[1].trim();
+        const name = ALIAS[roh.toLowerCase()];
+        if (name) { f[name] = m[2].trim(); k = name; }
+        else { sonst.push(roh + ': ' + m[2].trim()); k = null; }
+      } else if (k) {
+        f[k] = f[k] ? f[k] + '\n' + zeile : zeile;
+      } else if (sonst.length) {
+        sonst[sonst.length - 1] += '\n' + zeile;
+      } else {
+        k = 'text';
+        f.text = zeile;
+      }
+    }
+    const u = [f.technik, f.masse, f.jahr].filter(Boolean).join(', ');
+    const b = [f.text, ...sonst].filter(Boolean).join('\n');
+    return {t: f.titel || '', u, b, alt: true};
+  }
+  return {t: z[0], u: z[1] || '', b: z.slice(2).join('\n'), alt: false};
+}
+
+function neuesItem(o) {
+  return Object.assign({
+    stem: o.name.replace(/\.[^.]+$/, ''),
+    txtName: null, geladen: false, alt: false,
+    orig: {t: '', u: '', b: ''}, edit: null
+  }, o, {key: o.dirName + '/' + o.name});
+}
+
+async function einlesenFs() {
+  const liste = [];
+  async function ordner(dh, dirName) {
+    const dateien = new Map(), bilder = [], unter = [];
+    for await (const [name, h] of dh.entries()) {
+      if (name.startsWith('.')) continue;
+      if (h.kind === 'file') {
+        dateien.set(name.toLowerCase(), {name, h});
+        if (ENDUNGEN.test(name)) bilder.push({name, h});
+      } else {
+        unter.push({name, h});
+      }
+    }
+    bilder.sort((a, b) => sortier(a.name, b.name));
+    for (const b of bilder) {
+      const stamm = b.name.replace(/\.[^.]+$/, '');
+      const t = dateien.get(stamm.toLowerCase() + '.txt');
+      liste.push(neuesItem({
+        dirName, name: b.name, dh,
+        bild: () => b.h.getFile(),
+        txtName: t ? t.name : null,
+        txt: t ? () => t.h.getFile() : null
+      }));
+    }
+    return unter;
+  }
+  const unter = await ordner(wurzel, '');
+  unter.sort((a, b) => sortier(a.name, b.name));
+  for (const u of unter) await ordner(u.h, u.name);
+  return liste;
+}
+
+function einlesenDateien(dateien) {
+  const gruppen = new Map();
+  for (const f of dateien) {
+    const teile = f.webkitRelativePath.split('/');
+    if (teile.length < 2 || teile.length > 3 || teile.slice(1).some(t => t.startsWith('.'))) continue;
+    const dirName = teile.length === 3 ? teile[1] : '';
+    if (!gruppen.has(dirName)) gruppen.set(dirName, new Map());
+    gruppen.get(dirName).set(f.name.toLowerCase(), f);
+  }
+  const namen = [...gruppen.keys()].sort((a, b) => a === '' ? -1 : b === '' ? 1 : sortier(a, b));
+  const liste = [];
+  for (const dirName of namen) {
+    const m = gruppen.get(dirName);
+    const bilder = [...m.values()].filter(f => ENDUNGEN.test(f.name)).sort((a, b) => sortier(a.name, b.name));
+    for (const b of bilder) {
+      const stamm = b.name.replace(/\.[^.]+$/, '');
+      const t = m.get(stamm.toLowerCase() + '.txt');
+      liste.push(neuesItem({
+        dirName, name: b.name, bild: () => Promise.resolve(b),
+        txtName: t ? t.name : null, txt: t ? () => Promise.resolve(t) : null
+      }));
+    }
+  }
+  return liste;
+}
+
+async function laden(it) {
+  if (it.geladen) return;
+  if (it.txt) {
+    try {
+      const p = lies(decode(await (await it.txt()).arrayBuffer()));
+      it.orig = {t: p.t, u: p.u, b: p.b};
+      it.alt = p.alt;
+    } catch (e) {
+      status('Textdatei konnte nicht gelesen werden: ' + it.txtName, 'warn');
+    }
+  }
+  it.edit = bearbeitet.get(it.key) || {...it.orig};
+  it.geladen = true;
+}
+
+const gleich = (a, b) => a.t === b.t && a.u === b.u && a.b === b.b;
+const ungespeichert = it => it.geladen && !gleich(it.edit, it.orig);
+
+function sichtbar(it, i) {
+  if (!$('nurOhne').checked) return true;
+  return i === aktuell || !it.txtName;
+}
+
+function zeichneListe() {
+  const box = $('liste');
+  const oben = box.scrollTop;
+  box.textContent = '';
+  let gruppe = null;
+  items.forEach((it, i) => {
+    if (!sichtbar(it, i)) return;
+    if (it.dirName !== gruppe) {
+      gruppe = it.dirName;
+      if (gruppe !== '') {
+        const h = document.createElement('h2');
+        h.textContent = gruppe;
+        box.appendChild(h);
+      }
+    }
+    const b = document.createElement('button');
+    b.className = 'zeile' + (i === aktuell ? ' aktiv' : '');
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = it.name;
+    const m = document.createElement('span');
+    if (ungespeichert(it)) { m.className = 'm neu'; m.textContent = '●'; m.title = 'nicht gespeichert'; }
+    else if (it.txtName) { m.className = 'm ok'; m.textContent = '✓'; m.title = 'Text vorhanden'; }
+    else { m.className = 'm'; m.textContent = '○'; m.title = 'noch kein Text'; }
+    b.append(n, m);
+    b.onclick = () => zeige(i);
+    box.appendChild(b);
+  });
+  box.scrollTop = oben;
+  const a = box.querySelector('.aktiv');
+  if (a) a.scrollIntoView({block: 'nearest'});
+}
+
+function titelPruefen() {
+  const w = schluesselWort($('t').value.trim());
+  const warn = $('titelWarn');
+  if (w !== null && ALIAS[w]) {
+    warn.hidden = false;
+    warn.textContent = 'Der Titel darf nicht mit „' + w + ':“ beginnen, sonst liest die Seite die Datei im älteren Format.';
+    return false;
+  }
+  warn.hidden = true;
+  return true;
+}
+
+function formUebernehmen() {
+  if (aktuell < 0) return;
+  const it = items[aktuell];
+  if (!it.geladen) return;
+  it.edit = {t: $('t').value, u: $('u').value, b: $('b').value};
+  if (gleich(it.edit, it.orig)) bearbeitet.delete(it.key); else bearbeitet.set(it.key, it.edit);
+}
+
+async function zeige(i) {
+  if (i < 0 || i >= items.length) return;
+  formUebernehmen();
+  aktuell = i;
+  const it = items[i];
+  await laden(it);
+  if (items[aktuell] !== it) return;
+  $('t').value = it.edit.t;
+  $('u').value = it.edit.u;
+  $('b').value = it.edit.b;
+  $('t').placeholder = it.stem.replace(/^\d+[\s_.-]*/, '').replace(/_/g, ' ');
+  $('altHinweis').hidden = !it.alt;
+  $('dateiname').textContent = (it.dirName ? it.dirName + '/' : '') + it.name + '  (' + (i + 1) + ' von ' + items.length + ')';
+  titelPruefen();
+  zeichneListe();
+  try {
+    const url = URL.createObjectURL(await it.bild());
+    if (items[aktuell] !== it) { URL.revokeObjectURL(url); return; }
+    if (bildUrl) URL.revokeObjectURL(bildUrl);
+    bildUrl = url;
+    $('bild').src = url;
+    $('bild').alt = it.name;
+  } catch (e) {
+    status('Bild konnte nicht gelesen werden: ' + it.name, 'warn');
+  }
+  $('t').focus();
+}
+
+function naechster(richtung) {
+  for (let i = aktuell + richtung; i >= 0 && i < items.length; i += richtung) {
+    if (!$('nurOhne').checked || !items[i].txtName) return i;
+  }
+  return -1;
+}
+
+async function speichern(weiter) {
+  if (aktuell < 0) return;
+  formUebernehmen();
+  const it = items[aktuell];
+  const t = it.edit.t.replace(/\s+/g, ' ').trim();
+  const u = it.edit.u.replace(/\s+/g, ' ').trim();
+  const b = it.edit.b.split(/\r\n|\r|\n/).map(s => s.trim()).filter(Boolean);
+  if (!t && !u && !b.length) {
+    status('Nichts zu speichern.');
+    if (weiter) { const n = naechster(1); if (n >= 0) zeige(n); }
+    return;
+  }
+  if (!t) { status('Bitte einen Titel eintragen (erste Zeile).', 'warn'); $('t').focus(); return; }
+  if (!titelPruefen()) { $('t').focus(); return; }
+  if (b.length && !u) { status('Für eine Beschreibung bitte auch eine Unterzeile eintragen.', 'warn'); $('u').focus(); return; }
+  const text = [t, u, ...b].filter(Boolean).join('\n') + '\n';
+  try {
+    if (modus === 'fs') {
+      const fh = await it.dh.getFileHandle(it.txtName || it.stem + '.txt', {create: true});
+      const w = await fh.createWritable();
+      await w.write(text);
+      await w.close();
+      it.txtName = fh.name;
+      status('Gespeichert: ' + fh.name, 'ok');
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
+      a.download = it.stem + '.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      it.txtName = it.stem + '.txt';
+      status('Heruntergeladen: ' + it.txtName + ' (bitte in den Ordner zum Bild legen)', 'ok');
+    }
+  } catch (e) {
+    status('Speichern fehlgeschlagen: ' + e.message, 'warn');
+    return;
+  }
+  it.orig = {t, u, b: b.join('\n')};
+  it.edit = {...it.orig};
+  it.alt = false;
+  bearbeitet.delete(it.key);
+  $('t').value = t; $('u').value = u; $('b').value = it.orig.b;
+  $('altHinweis').hidden = true;
+  const n = weiter ? naechster(1) : -1;
+  if (n >= 0) zeige(n);
+  else {
+    zeichneListe();
+    if (weiter) status('Gespeichert: ' + it.txtName + '. Das war das letzte Bild.', 'ok');
+  }
+}
+
+function fuelleZiel() {
+  const sel = $('ziel');
+  const namen = [...new Set(items.map(i => i.dirName))];
+  sel.textContent = '';
+  for (const n of [''].concat(namen.filter(Boolean))) {
+    const o = document.createElement('option');
+    o.value = n;
+    o.textContent = n === '' ? '(Hauptordner)' : n;
+    sel.appendChild(o);
+  }
+}
+
+async function start(liste) {
+  items = liste;
+  aktuell = -1;
+  $('start').hidden = true;
+  $('app').hidden = false;
+  $('ablegenWahl').hidden = modus !== 'fs';
+  fuelleZiel();
+  if (!items.length) {
+    zeichneListe();
+    status('Keine Bilder gefunden. Bilder in dieses Fenster ziehen oder den richtigen Ordner wählen.', 'warn');
+    return;
+  }
+  const erster = items.findIndex(i => !i.txtName);
+  status(items.length + ' Bilder, ' + items.filter(i => !i.txtName).length + ' ohne Text.');
+  await zeige(erster >= 0 ? erster : 0);
+}
+
+$('oeffnen').onclick = async () => {
+  if (hatFs()) {
+    try {
+      wurzel = await window.showDirectoryPicker({mode: 'readwrite'});
+    } catch (e) {
+      return;
+    }
+    modus = 'fs';
+    status('Lese Ordner …');
+    try { await start(await einlesenFs()); }
+    catch (e) { status('Ordner konnte nicht gelesen werden: ' + e.message, 'warn'); }
+  } else {
+    $('ordnerInput').click();
+  }
+};
+
+$('ordnerInput').onchange = async e => {
+  const dateien = [...e.target.files];
+  e.target.value = '';
+  if (!dateien.length) return;
+  modus = 'download';
+  await start(einlesenDateien(dateien));
+};
+
+$('zurueck').onclick = () => { const n = naechster(-1); if (n >= 0) zeige(n); };
+$('weiter').onclick = () => { const n = naechster(1); if (n >= 0) zeige(n); };
+$('speichern').onclick = () => speichern(true);
+$('nurOhne').onchange = zeichneListe;
+
+for (const id of ['t', 'u', 'b']) {
+  $(id).addEventListener('input', () => { formUebernehmen(); titelPruefen(); zeichneListe(); });
+}
+
+document.addEventListener('keydown', e => {
+  if ($('app').hidden) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); speichern(true); }
+  else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); $('weiter').click(); }
+  else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); $('zurueck').click(); }
+});
+
+window.addEventListener('beforeunload', e => {
+  formUebernehmen();
+  if (items.some(ungespeichert)) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// Neue Bilder ins Fenster ziehen: werden in den gewählten Ordner kopiert
+let ziehZaehler = 0;
+const hatDateien = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+window.addEventListener('dragenter', e => { if (hatDateien(e)) { ziehZaehler++; $('ablegen').classList.add('an'); } });
+window.addEventListener('dragleave', e => { if (hatDateien(e) && --ziehZaehler <= 0) { ziehZaehler = 0; $('ablegen').classList.remove('an'); } });
+window.addEventListener('dragover', e => { if (hatDateien(e)) e.preventDefault(); });
+window.addEventListener('drop', async e => {
+  if (!hatDateien(e)) return;
+  e.preventDefault();
+  ziehZaehler = 0;
+  $('ablegen').classList.remove('an');
+  if (modus !== 'fs') { status('Zum Ablegen zuerst den Ordner „werke“ wählen (Chrome oder Edge).', 'warn'); return; }
+  const dateien = [...e.dataTransfer.files].filter(f => ENDUNGEN.test(f.name));
+  if (!dateien.length) { status('Das waren keine Bilder (JPG, PNG, WebP, GIF).', 'warn'); return; }
+  try {
+    formUebernehmen();
+    const merke = aktuell >= 0 ? items[aktuell].key : null;
+    const zielName = $('ziel').value;
+    const dh = zielName === '' ? wurzel : await wurzel.getDirectoryHandle(zielName);
+    let anzahl = 0;
+    for (const f of dateien) {
+      let name = f.name.replace(/[\\/:*?"<>|]/g, '_');
+      if (name.startsWith('.')) name = '_' + name;
+      const stamm = name.replace(/\.[^.]+$/, ''), endung = name.slice(stamm.length);
+      for (let n = 2; await dh.getFileHandle(name).then(() => true, () => false); n++) name = stamm + '_' + n + endung;
+      const fh = await dh.getFileHandle(name, {create: true});
+      const w = await fh.createWritable();
+      await w.write(f);
+      await w.close();
+      anzahl++;
+    }
+    const neu = await einlesenFs();
+    items = neu;
+    fuelleZiel();
+    $('ziel').value = zielName;
+    const nr = items.findIndex(i => i.key === merke);
+    aktuell = -1;
+    status(anzahl + (anzahl === 1 ? ' Bild' : ' Bilder') + ' kopiert.', 'ok');
+    const erstes = items.findIndex(i => !i.txtName);
+    await zeige(erstes >= 0 ? erstes : Math.max(nr, 0));
+  } catch (err) {
+    status('Kopieren fehlgeschlagen: ' + err.message, 'warn');
+  }
+});
+
+if (!hatFs()) {
+  $('oeffnen').textContent = 'Ordner wählen (Download-Modus)';
+}
+</script>
+</body>
+</html>

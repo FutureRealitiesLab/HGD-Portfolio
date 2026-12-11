@@ -9,9 +9,10 @@ Die Seite zeigt alle Bilder als Vorschau. Ein Klick vergrößert ein Bild, mit d
 ```
 index.php              die Seite selbst, oben stehen ein paar Einstellungen
 werke/                 Bilder und je eine Textdatei dazu
-  01_Mama/             optional: Unterordner werden zu Rubriken
+  01_Mama/             optional: Unterordner werden zu Abschnitten mit Überschrift
     01_Abendlicht.jpg
     01_Abendlicht.txt
+  werke-editor.html    Hilfsprogramm zum Beschriften der Bilder (siehe unten)
 texte/
   vita.txt             Vita
   ausstellungen.txt    Ausstellungen
@@ -27,22 +28,24 @@ Gibt es eine Datei in `texte` nicht oder ist sie leer, verschwindet der Menüpun
 
 1. Das Bild in den Ordner `werke` legen (oder in einen Unterordner davon). Erlaubt sind JPG, PNG, WebP und GIF. Große Fotos direkt vom Handy oder aus der Kamera sind in Ordnung, die Seite verkleinert sie selbst.
 2. Daneben eine Textdatei mit **genau demselben Namen** anlegen, nur mit der Endung `.txt`. Zu `abendlicht.jpg` gehört `abendlicht.txt`.
-3. In die Textdatei schreiben, eine Angabe pro Zeile:
+3. In die Textdatei schreiben:
 
 ```
-Titel: Abendlicht
-Jahr: 2019
-Maße: 80 x 100 cm
-Technik: Öl auf Leinwand
-Beschreibung: Ein optionaler Text, auch über mehrere Zeilen.
-Hier geht der Text in der zweiten Zeile weiter.
+Abendlicht
+Öl auf Leinwand, 80 x 100 cm, 2019
+Ein optionaler Text zum Werk, auch über mehrere Zeilen.
+Hier geht der Text in der nächsten Zeile weiter.
 ```
 
-Alles davon ist optional. Fehlt die Textdatei ganz, steht der Dateiname als Titel unter dem Bild. Statt "Maße" funktioniert auch "Größe" oder "Format", statt "Technik" auch "Material". Eigene weitere Angaben wie `Serie: Licht` erscheinen unter der Beschreibung.
+Die **erste Zeile** ist der Titel, die **zweite Zeile** die Unterzeile (zum Beispiel Technik, Maße, Ort und Jahr, so wie du sie dort lesen möchtest). Beide schreibt man einfach hin, ohne "Titel:" davor. Endet die Unterzeile mit einem Jahr (`2019`, `1982/83` oder `2018 bis 2020`), steht dieses Jahr in der Bildübersicht neben dem Titel. Alles danach ist ein optionaler Text. Fehlt die Textdatei ganz, steht der Dateiname als Titel unter dem Bild. Eine Zeile wie `Serie: Licht` weiter unten erscheint unverändert unter dem Text.
+
+Ältere Textdateien im Format `Titel: ...`, `Jahr: ...`, `Maße: ...`, `Technik: ...` funktionieren weiterhin. Das gilt, solange die erste Zeile mit einem solchen Namen beginnt.
+
+**Einfacher mit dem Hilfsprogramm:** Die Datei `werke/werke-editor.html` per Doppelklick in Chrome oder Edge öffnen und auf "Ordner wählen" klicken (den Ordner `werke` auswählen, die Frage nach dem Schreibzugriff bestätigen). Das Programm zeigt jedes Bild groß an, darunter gibt es Felder für Titel, Unterzeile und optional eine Beschreibung. "Speichern und weiter" (oder Strg+Enter) legt die passende Textdatei neben das Bild und springt zum nächsten Bild. Bilder ohne Text sind mit einem Kreis markiert, bereits beschriebene Bilder lassen sich dort ebenfalls ändern. Neue Bilder kann man in das Fenster ziehen, sie werden in den Ordner kopiert. Das Programm läuft nur auf dem eigenen Computer und stellt keine Verbindung zum Internet her. Auf dem Webspace ist es durch die `.htaccess` in `werke` nicht abrufbar, es schadet aber auch nicht, wenn es mit hochgeladen wird. In anderen Browsern als Chrome und Edge werden die Textdateien stattdessen heruntergeladen und müssen von Hand in den Ordner gelegt werden.
 
 **Reihenfolge:** Die Bilder erscheinen in der Reihenfolge der Dateinamen. Wer sie selbst ordnen möchte, setzt Zahlen davor (`01_`, `02_`, ...). Die Zahlen werden nicht angezeigt.
 
-**Rubriken:** Unterordner in `werke` werden zu Rubriken, zum Beispiel ein Ordner pro Künstlerin oder Künstler, oder pro Werkgruppe. Gibt es mindestens zwei, erscheint über den Bildern eine Auswahl. Der Ordnername ist der Name der Rubrik, vorangestellte Zahlen und Unterstriche werden dabei nicht angezeigt.
+**Abschnitte:** Jeder Unterordner in `werke` wird auf der Seite zu einem eigenen Abschnitt mit dem Ordnernamen als Überschrift, zum Beispiel ein Ordner pro Künstlerin oder Künstler, oder pro Werkgruppe. Die Reihenfolge der Abschnitte folgt den Ordnernamen, vorangestellte Zahlen und Unterstriche werden nicht angezeigt (`02_Mama` wird zu "Mama"). Bilder direkt in `werke` stehen oben ohne Überschrift. Es wird nur eine Ebene Unterordner gelesen.
 
 **Ein Werk entfernen:** Bild und Textdatei löschen. **Vorübergehend ausblenden:** einen Punkt an den Anfang des Dateinamens setzen (`.abendlicht.jpg`). Dateien und Ordner, die mit einem Punkt beginnen, ignoriert die Seite.
 
@@ -119,7 +122,7 @@ Beim ersten Aufruf legt die Seite den Ordner `cache` an und erzeugt darin verkle
 | Problem | Meist hilft das |
 |---|---|
 | Ein Bild erscheint nicht | Endung prüfen (JPG, PNG, WebP, GIF), Dateiname darf nicht mit einem Punkt beginnen, Datei muss im Ordner `werke` oder einem direkten Unterordner liegen (tiefer verschachtelte Ordner werden nicht gelesen). |
-| Titel oder Maße fehlen unter dem Bild | Die Textdatei muss genau so heißen wie das Bild, nur mit `.txt`. Pro Zeile `Name: Wert`, mit Doppelpunkt. |
+| Titel oder Unterzeile fehlen unter dem Bild | Die Textdatei muss genau so heißen wie das Bild, nur mit `.txt`. Erste Zeile Titel, zweite Zeile Unterzeile. |
 | Umlaute sind kaputt | Die Textdatei als UTF-8 speichern. Dateien aus dem Windows-Editor (ANSI) werden ebenfalls erkannt. |
 | Eine Zeile in Vita oder Ausstellungen steht nicht in der Jahresspalte | Nach dem Doppelpunkt muss ein Leerzeichen folgen, und vor dem Doppelpunkt muss eine Ziffer stehen. |
 | Ein Menüpunkt fehlt | Die Datei in `texte` fehlt, ist leer oder enthält nur Notizzeilen mit `//`. |
