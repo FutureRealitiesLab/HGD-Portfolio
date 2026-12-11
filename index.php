@@ -425,7 +425,7 @@ h1 a{text-decoration:none}
 .seiten a[aria-current=page]{color:var(--fg);border-bottom-color:var(--fg)}
 .js body{padding-top:var(--kopf,0)}
 .js header{--p:0;position:fixed;top:0;left:0;right:0;z-index:5;background:var(--bg);border-bottom:1px solid rgba(230,230,230,var(--p));padding-top:calc(clamp(32px,6vw,80px) + (14px - clamp(32px,6vw,80px)) * var(--p));padding-bottom:calc(28px + (12px - 28px) * var(--p))}
-.js h1{font-size:calc(clamp(28px,4.2vw,48px) + (30px - clamp(28px,4.2vw,48px)) * var(--p))}
+.js h1{font-size:calc(clamp(28px,4.2vw,48px) + (min(30px,clamp(28px,4.2vw,48px) * .8) - clamp(28px,4.2vw,48px)) * var(--p))}
 .js .sub{overflow:hidden;max-height:calc(3em * (1 - var(--p)));opacity:calc(1 - var(--p) * 1.5);margin-top:calc(.6em * (1 - var(--p)))}
 .js .seiten{margin-top:calc(30px + (8px - 30px) * var(--p))}
 @media (min-width:601px){.js .kopf-nav{position:sticky;top:var(--kopfh,0px);z-index:4;background:var(--bg);margin:0 0 1.2em;padding:.8em 0 .7em;border-bottom:1px solid var(--line)}}
