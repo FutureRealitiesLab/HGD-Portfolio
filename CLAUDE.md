@@ -64,7 +64,7 @@ Der Ordner `werke` enthält im Repository vier erste Werke mit Textdatei (`forgr
 
 ### Bilder und Ordner
 
-- Sortierung `natcasesort` nach Dateiname. Erst Bilder direkt in `werke/`, dann je Unterordner (ebenfalls `natcasesort`). Nur **eine** Unterordner-Ebene.
+- Sortierung `natcasesort` nach Dateiname. Erst Bilder direkt in `werke/`, dann je Unterordner (`natcasesort`, dann `array_reverse`: Unterordner absteigend, höhere Zahl oder höheres Jahr zuerst). Nur **eine** Unterordner-Ebene.
 - Namen mit führendem Punkt werden ignoriert (Datei und Ordner). Das ist der dokumentierte Weg, ein Werk auszublenden.
 - Unterordnername (durch `schoen()` bereinigt) = Abschnitt: `<section class="gruppe">` mit `h3.rubrik` und eigenem `.galerie`, auch bei nur einem Unterordner. Bilder im Wurzelordner bilden den ersten Abschnitt ohne Überschrift. Es gibt keine Rubrikauswahl (Filter) mehr. Bei mehr als einem Abschnitt steht über den Bildern eine Sprungleiste (`nav.kopf.kopf-nav`) mit Ankerlinks `#abschnitt-N` (N = laufende Nummer, `section.gruppe` trägt die passende `id`). Der Wurzelabschnitt heißt dort `$werkeTitel` (leer: "Werke"). Bei nur einem Abschnitt bleibt `h2.kopf` mit `$werkeTitel`. Weiches Scrollen nur ohne `prefers-reduced-motion`.
 - Seitenverhältnis aus `getimagesize`, bei EXIF-Orientierung 5 bis 8 vertauscht (für das Layout).

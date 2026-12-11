@@ -382,6 +382,7 @@ if ($aktiv === 'werke' && $basis) {
         fn($n) => $n[0] !== '.' && is_dir($basis . DIRECTORY_SEPARATOR . $n)
     );
     natcasesort($unter);
+    $unter = array_reverse($unter); // Unterordner absteigend: höhere Zahl (Jahr) zuerst
     foreach ($unter as $n) {
         $werke = array_merge($werke, sammle($basis . DIRECTORY_SEPARATOR . $n, $basis, $n));
     }
