@@ -424,14 +424,11 @@ h1 a{text-decoration:none}
 .seiten a:hover{color:var(--fg)}
 .seiten a[aria-current=page]{color:var(--fg);border-bottom-color:var(--fg)}
 .js body{padding-top:var(--kopf,0)}
-.js header{position:fixed;top:0;left:0;right:0;z-index:5;background:var(--bg);border-bottom:1px solid transparent;transition:padding .2s,border-color .2s}
-.js h1{transition:font-size .2s}
-.js .sub{transition:opacity .15s}
-.js header.klein{padding-top:10px;padding-bottom:8px;border-bottom-color:var(--line)}
-.js header.klein h1{font-size:20px}
-.js header.klein .sub{display:none}
-.js header.klein .seiten{margin-top:4px}
-@media (prefers-reduced-motion:reduce){.js header,.js h1{transition:none}}
+.js header{--p:0;position:fixed;top:0;left:0;right:0;z-index:5;background:var(--bg);border-bottom:1px solid rgba(230,230,230,var(--p));padding-top:calc(clamp(32px,6vw,80px) + (14px - clamp(32px,6vw,80px)) * var(--p));padding-bottom:calc(28px + (12px - 28px) * var(--p))}
+.js h1{font-size:calc(clamp(28px,4.2vw,48px) + (30px - clamp(28px,4.2vw,48px)) * var(--p))}
+.js .sub{overflow:hidden;max-height:calc(3em * (1 - var(--p)));opacity:calc(1 - var(--p) * 1.5);margin-top:calc(.6em * (1 - var(--p)))}
+.js .seiten{margin-top:calc(30px + (8px - 30px) * var(--p))}
+@media (min-width:601px){.js .kopf-nav{position:sticky;top:var(--kopfh,0px);z-index:4;background:var(--bg);margin:0 0 1.2em;padding:.8em 0 .7em;border-bottom:1px solid var(--line)}}
 .gruppe+.gruppe{margin-top:64px}
 .rubrik{font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--fg);margin:0 0 20px}
 .galerie{display:flex;flex-wrap:wrap;gap:clamp(14px,2vw,28px)}
@@ -453,7 +450,7 @@ main{padding-bottom:64px}
 .kopf-nav a{color:inherit;text-decoration:none}
 .kopf-nav a:hover,.kopf-nav a:focus-visible{color:var(--fg)}
 .gruppe{scroll-margin-top:24px}
-.js .gruppe{scroll-margin-top:96px}
+.js .gruppe{scroll-margin-top:var(--anker,120px)}
 .text>h2:first-child,.zeit>h2:first-child{margin-top:0}
 .text p{margin:0 0 .9em;max-width:44em}
 .text a{text-decoration:underline;text-decoration-color:#b5b5b5;text-underline-offset:3px}
@@ -513,20 +510,24 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
 </header>
 <script>
 (function () {
-  var k = document.querySelector('header'), klein = false;
-  function mass() { // Platz für den festen Kopf: Höhe im großen Zustand
-    var war = k.classList.contains('klein');
-    k.classList.remove('klein');
+  var k = document.querySelector('header'), bahn = 260; // nach so vielen Pixeln Scrollen ist der Kopf ganz klein
+  function setze() {
+    var p = Math.min(1, Math.max(0, window.pageYOffset / bahn));
+    k.style.setProperty('--p', p.toFixed(3));
+    document.body.style.setProperty('--kopfh', k.offsetHeight + 'px');
+  }
+  function mass() { // Platz für den festen Kopf (großer Zustand) und Ankerabstand (kleiner Zustand)
+    var alt = k.style.getPropertyValue('--p') || '0';
+    k.style.setProperty('--p', '0');
     document.body.style.setProperty('--kopf', k.offsetHeight + 'px');
-    if (war) k.classList.add('klein');
+    k.style.setProperty('--p', '1');
+    var n = document.querySelector('.kopf-nav');
+    document.body.style.setProperty('--anker', (k.offsetHeight + (n && getComputedStyle(n).position === 'sticky' ? n.offsetHeight : 0) + 16) + 'px');
+    k.style.setProperty('--p', alt);
+    setze();
   }
-  function scroll() {
-    var y = window.pageYOffset;
-    if (!klein && y > 40) { klein = true; k.classList.add('klein'); }
-    else if (klein && y < 10) { klein = false; k.classList.remove('klein'); }
-  }
-  mass(); scroll();
-  window.addEventListener('scroll', scroll, { passive: true });
+  mass();
+  window.addEventListener('scroll', setze, { passive: true });
   window.addEventListener('resize', mass);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(mass);
 })();
