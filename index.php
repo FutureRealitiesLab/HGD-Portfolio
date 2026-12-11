@@ -308,13 +308,39 @@ function sammle(string $verz, string $basis, string $katOrdner): array
     return $out;
 }
 
-// ---------- Bildauslieferung: ?i=Pfad&s=t|l ----------
+/** Seitenbild: texte/<seite>.jpg (auch jpeg, png, webp), z. B. texte/vita.jpg. Gibt den Pfad oder null zurück. */
+function seitenbild(string $key, string $texte): ?string
+{
+    foreach (['jpg', 'jpeg', 'png', 'webp'] as $e) {
+        foreach ([$e, strtoupper($e)] as $x) {
+            $p = __DIR__ . '/' . $texte . '/' . $key . '.' . $x;
+            if (is_file($p)) {
+                return $p;
+            }
+        }
+    }
+    return null;
+}
+
+// ---------- Bildauslieferung: ?i=Pfad&s=t|l (Werke) oder ?b=Seite (Seitenbild aus texte) ----------
 $basis = realpath(__DIR__ . '/' . $ordner);
 
-if (isset($_GET['i'])) {
-    $rel = is_string($_GET['i']) ? $_GET['i'] : '';
-    $pfad = ($basis && $rel !== '' && !str_contains($rel, "\0")) ? realpath($basis . '/' . $rel) : false;
-    if (!$pfad || !str_starts_with($pfad, $basis . DIRECTORY_SEPARATOR) || !is_file($pfad) || !ist_bild($pfad)) {
+if (isset($_GET['i']) || isset($_GET['b'])) {
+    if (isset($_GET['b'])) {
+        $bk = is_string($_GET['b']) ? $_GET['b'] : '';
+        $pfad = isset(SEITEN[$bk]) ? seitenbild($bk, $texte) : null;
+        if ($pfad) {
+            $pfad = realpath($pfad);
+        }
+        $_GET['s'] = 'l';
+    } else {
+        $rel = is_string($_GET['i']) ? $_GET['i'] : '';
+        $pfad = ($basis && $rel !== '' && !str_contains($rel, "\0")) ? realpath($basis . '/' . $rel) : false;
+        if ($pfad && !str_starts_with($pfad, $basis . DIRECTORY_SEPARATOR)) {
+            $pfad = false;
+        }
+    }
+    if (!$pfad || !is_file($pfad) || !ist_bild($pfad)) {
         http_response_code(404);
         exit('Nicht gefunden');
     }
@@ -364,6 +390,8 @@ $gruppen = []; // Rubrikname => Werke, Bilder ohne Rubrik zuerst
 foreach ($werke as $w) {
     $gruppen[$w['kat']][] = $w;
 }
+$seitenbild = $aktiv !== 'werke' ? seitenbild($aktiv, $texte) : null;
+$seitenbildInfo = $seitenbild ? @getimagesize($seitenbild) : false;
 $impressum = is_file(__DIR__ . '/impressum.html');
 $seitentitel = $aktiv === 'werke' ? $titel : SEITEN[$aktiv][0] . ' · ' . $titel;
 ?>
@@ -419,6 +447,8 @@ main{padding-bottom:64px}
 .text p{margin:0 0 .9em;max-width:44em}
 .text a{text-decoration:underline;text-decoration-color:#b5b5b5;text-underline-offset:3px}
 .text a:hover{text-decoration-color:var(--fg)}
+.seitenbild{max-width:860px;margin:3em 0 0}
+.seitenbild img{display:block;width:100%;height:auto;background:var(--ph)}
 .zeit{display:grid;grid-template-columns:9.5em minmax(0,1fr);column-gap:clamp(16px,3vw,40px);row-gap:.75em}
 .zeit h2{grid-column:1/-1;margin:2.4em 0 .4em}
 .zeit p{grid-column:1/-1;margin:0}
@@ -539,6 +569,9 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
 <?php endif; ?>
 <?php endforeach; ?>
   </div>
+<?php endif; ?>
+<?php if ($seitenbildInfo): ?>
+  <figure class="seitenbild"><img src="?b=<?= h($aktiv) ?>&amp;v=<?= (int)filemtime($seitenbild) ?>" width="<?= (int)$seitenbildInfo[0] ?>" height="<?= (int)$seitenbildInfo[1] ?>" alt="" loading="lazy"></figure>
 <?php endif; ?>
 </main>
 

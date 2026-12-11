@@ -34,7 +34,7 @@ impressum.html          optional, nicht vorhanden; wird in der Fußzeile verlink
 cache/                  wird zur Laufzeit angelegt (verkleinerte WebP- oder JPEG-Bilder), gehört nicht ins Repository und wird nicht hochgeladen
 ```
 
-Der Ordner `werke` ist im Auslieferungsstand leer (nur `.htaccess`). Die echten Bilder liefern die Eltern.
+Der Ordner `werke` enthält im Repository vier erste Werke mit Textdatei (`forgrimson`, `ma15`, `sanjordi`, `sanktagatha`) und den Beispiel-Unterordner `Potsdamer Platz 1945` (drei Bilder ohne Textdateien, Titel kommen aus den Dateinamen). `Arragonischer Weg/` und `CRW_8328.jpg` liegen nur lokal und sind bewusst nicht im Repository. Die weiteren Bilder liefern die Eltern.
 
 ## Aufbau von index.php (in dieser Reihenfolge)
 
@@ -117,6 +117,7 @@ Zeilenweise, nach `lese_zeilen()` (Leerzeilen und Zeilen mit `//` am Anfang entf
 - **Lightbox:** `#lb` Vollbild in Weiß. Bedienung: Pfeiltasten links/rechts, Esc, Schließen-Button, Klick oder Antippen der **linken Bildhälfte = zurück, rechten Bildhälfte = weiter** (Mauszeiger `w-resize`/`e-resize`), Wischen ab 50 px horizontal, Pfeil-Buttons nur ab 600 px Breite, Endlos-Umlauf, Nachbarbilder werden vorgeladen, Zähler `3 / 24`, Fokus wird beim Schließen zurückgesetzt, `html` bekommt `overflow:hidden`. Navigiert wird durch alle Bilder der Seite, über die Abschnitte hinweg. Das Bild liegt absolut im `.rahmen` mit `object-fit: contain`.
 - **Ohne JavaScript** öffnet ein Klick auf ein Bild die große Bilddatei direkt (Fallback über das `href` der Anker).
 - **Textseiten:** `.text` mit max. 860 px, `.zeit` als Grid (`9.5em` Jahresspalte, darunter Text), auf dem Handy einspaltig mit dem Jahr über dem Text.
+- **Seitenbild:** `texte/<seite>.jpg|jpeg|png|webp` (`vita`, `ausstellungen`, `links`) erscheint als `figure.seitenbild` (max. 860 px) unter dem Text. Ausgeliefert über `?b=<seite>` (nur Schlüssel aus `SEITEN`, Größe `l`, über `seitenbild()` und `verkleinert()`), nicht über `?i=`. Ohne Datei kein Bild.
 - Fußzeile: optionale E-Mail, optional Impressum-Link, `© <Jahr> <$copyright>`.
 
 ## Entwicklung und Tests

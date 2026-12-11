@@ -53,6 +53,10 @@ Die **erste Zeile** ist der Titel, die **zweite Zeile** die Unterzeile (zum Beis
 
 Diese Texte stehen in den drei Dateien im Ordner `texte`. Oben in jeder Datei erklären Kommentarzeilen noch einmal die Schreibweise. Es genügt ein normaler Texteditor (Editor unter Windows, TextEdit im Textmodus am Mac). Bitte als UTF-8 speichern, damit Umlaute richtig ankommen.
 
+### Bild unter dem Text
+
+Legt man in `texte` ein Bild mit dem Namen der Seite ab, erscheint es unter dem Text: `vita.jpg` auf der Vita-Seite, ebenso `ausstellungen.jpg` und `links.jpg`. Erlaubt sind JPG, PNG und WebP. Ohne Datei erscheint kein Bild. Die Seite verkleinert das Bild selbst.
+
 ### Vita und Ausstellungen
 
 Eine Zeile pro Eintrag, links das Jahr, dann ein Doppelpunkt und ein Leerzeichen:
