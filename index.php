@@ -21,7 +21,7 @@ $texte           = 'texte';                      // Ordner mit vita.txt, ausstel
 
 // ---------- Ab hier muss nichts geändert werden ----------
 const BILD_ENDUNGEN = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
-const GROESSEN      = ['t' => 700, 'l' => 2200]; // längste Seite in Pixel: Vorschau / Großansicht
+const GROESSEN      = ['k' => 450, 't' => 800, 'l' => 2200]; // längste Seite in Pixel: kleine Vorschau / Vorschau / Großansicht
 const SEITEN        = [                          // Adresse => [Name im Menü, Datei, Art]
     'vita'          => ['Vita', 'vita.txt', 'zeitleiste'],
     'ausstellungen' => ['Ausstellungen', 'ausstellungen.txt', 'zeitleiste'],
@@ -141,7 +141,13 @@ function exif_ausrichtung(string $pfad): int
     return (int)($e['Orientation'] ?? 1);
 }
 
-/** Erzeugt (und merkt sich) eine verkleinerte JPEG-Version. Gibt den Pfad zurück oder null. */
+/** WebP spart bei Bildern etwa ein Drittel gegenüber JPEG, braucht aber GD mit WebP-Unterstützung. */
+function webp_moeglich(): bool
+{
+    return function_exists('imagewebp') && !empty(gd_info()['WebP Support']);
+}
+
+/** Erzeugt (und merkt sich) eine verkleinerte WebP-Version (ohne WebP-Unterstützung: JPEG). Gibt den Pfad zurück oder null. */
 function verkleinert(string $pfad, int $max): ?string
 {
     if (!function_exists('imagecreatetruecolor')) {
@@ -151,7 +157,9 @@ function verkleinert(string $pfad, int $max): ?string
     if (!is_dir($cache) && !@mkdir($cache, 0755, true)) {
         return null;
     }
-    $ziel = $cache . '/' . md5($pfad . '|' . filemtime($pfad) . '|' . $max) . '.jpg';
+    $webp = webp_moeglich();
+    $gross = $max > 1000;
+    $ziel = $cache . '/' . md5($pfad . '|' . filemtime($pfad) . '|' . $max) . ($webp ? '.webp' : '.jpg');
     if (is_file($ziel)) {
         return $ziel;
     }
@@ -184,9 +192,14 @@ function verkleinert(string $pfad, int $max): ?string
     $bild = imagecreatetruecolor($nw, $nh);
     imagefill($bild, 0, 0, imagecolorallocate($bild, 255, 255, 255));
     imagecopyresampled($bild, $quelle, 0, 0, 0, 0, $nw, $nh, $w, $hoehe);
-    imageinterlace($bild, true);
     $tmp = $ziel . '.' . getmypid() . '.tmp';
-    if (!imagejpeg($bild, $tmp, 86) || !@rename($tmp, $ziel)) {
+    if ($webp) {
+        $ok = imagewebp($bild, $tmp, $gross ? 85 : 78);
+    } else {
+        imageinterlace($bild, true);
+        $ok = imagejpeg($bild, $tmp, $gross ? 86 : 80);
+    }
+    if (!$ok || !@rename($tmp, $ziel)) {
         @unlink($tmp);
         return null;
     }
@@ -283,6 +296,8 @@ function sammle(string $verz, string $basis, string $katOrdner): array
             'rel'   => str_replace(DIRECTORY_SEPARATOR, '/', substr($p, strlen($basis) + 1)),
             'v'     => filemtime($p),
             'ratio' => round($bw / $bh, 4),
+            'bw'    => $bw,
+            'bh'    => $bh,
             'titel' => ($f['titel'] ?? '') !== '' ? $f['titel'] : schoen(pathinfo($n, PATHINFO_FILENAME)),
             'jahr'  => $jahr,
             'meta'  => implode(' · ', $meta),
@@ -306,7 +321,7 @@ if (isset($_GET['i'])) {
     $s = is_string($_GET['s'] ?? null) ? $_GET['s'] : 't';
     $datei = verkleinert($pfad, GROESSEN[$s] ?? GROESSEN['t']);
     if ($datei) {
-        $mime = 'image/jpeg';
+        $mime = str_ends_with($datei, '.webp') ? 'image/webp' : 'image/jpeg';
     } else {
         $datei = $pfad;
         $mime = @getimagesize($pfad)['mime'] ?? 'application/octet-stream';
@@ -367,6 +382,7 @@ $seitentitel = $aktiv === 'werke' ? $titel : SEITEN[$aktiv][0] . ' · ' . $titel
 :root{--bg:#fff;--fg:#111;--mut:#6f6f6f;--line:#e6e6e6;--ph:#f1f1f1;--h:clamp(150px,21vw,260px)}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.6 "Noto Sans","Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:inherit}
 header,main,footer{max-width:1500px;margin:0 auto;padding-left:clamp(16px,4vw,48px);padding-right:clamp(16px,4vw,48px)}
@@ -382,18 +398,23 @@ h1 a{text-decoration:none}
 .rubrik{font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--fg);margin:0 0 20px}
 .galerie{display:flex;flex-wrap:wrap;gap:clamp(14px,2vw,28px)}
 .galerie::after{content:"";flex-grow:1000000}
-.item{flex-grow:calc(var(--r)*100);flex-shrink:1;flex-basis:calc(var(--r)*var(--h));color:inherit;text-decoration:none;display:block}
+.item{min-width:0;flex-grow:calc(var(--r)*100);flex-shrink:1;flex-basis:calc(var(--r)*var(--h));color:inherit;text-decoration:none;display:block}
 .item img{display:block;width:100%;height:auto;aspect-ratio:var(--r);background:var(--ph);transition:opacity .25s}
 .item:hover img,.item:focus-visible img{opacity:.88}
 .item:focus-visible{outline:2px solid var(--fg);outline-offset:4px}
 .item figcaption{display:flex;justify-content:space-between;gap:1em;padding-top:8px;font-size:13px;color:var(--mut)}
-.item figcaption b{font-weight:400;color:var(--fg)}
+.item figcaption b{font-weight:400;color:var(--fg);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item figcaption span{flex:none}
 .leer{color:var(--mut);max-width:34em;padding:40px 0}
 main{padding-bottom:64px}
 /* Textseiten */
 .text{max-width:860px;margin-left:0}
 .kopf,.text h2{font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:2.4em 0 1em;padding-bottom:.6em;border-bottom:1px solid var(--line)}
 .kopf{margin:0 0 1.2em}
+.kopf-nav{display:flex;flex-wrap:wrap;gap:.4em 2em;margin-bottom:2em}
+.kopf-nav a{color:inherit;text-decoration:none}
+.kopf-nav a:hover,.kopf-nav a:focus-visible{color:var(--fg)}
+.gruppe{scroll-margin-top:24px}
 .text>h2:first-child,.zeit>h2:first-child{margin-top:0}
 .text p{margin:0 0 .9em;max-width:44em}
 .text a{text-decoration:underline;text-decoration-color:#b5b5b5;text-underline-offset:3px}
@@ -454,24 +475,37 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
 <?php if (!$werke): ?>
   <p class="leer">Noch keine Bilder vorhanden. Lege Bilddateien (JPG, PNG oder WebP) in den Ordner „<?= h($ordner) ?>“ und je eine gleichnamige Textdatei dazu, siehe README.md.</p>
 <?php else: ?>
-<?php if ($werkeTitel !== ''): ?>
+<?php if (count($gruppen) > 1): // Sprungleiste: Werke (Auswahl) | Ordner 1 | Ordner 2 ... ?>
+  <nav class="kopf kopf-nav" aria-label="Abschnitte">
+<?php foreach (array_keys($gruppen) as $n => $rubrik): ?>
+    <a href="#abschnitt-<?= $n ?>"><?= h($rubrik === '' ? ($werkeTitel !== '' ? $werkeTitel : 'Werke') : (string) $rubrik) ?></a>
+<?php endforeach; ?>
+  </nav>
+<?php elseif ($werkeTitel !== ''): ?>
   <h2 class="kopf"><?= h($werkeTitel) ?></h2>
 <?php endif; ?>
-<?php foreach ($gruppen as $rubrik => $gruppe): ?>
-  <section class="gruppe">
+<?php foreach (array_keys($gruppen) as $n => $rubrik): $gruppe = $gruppen[$rubrik]; ?>
+  <section class="gruppe" id="abschnitt-<?= $n ?>">
 <?php if ($rubrik !== ''): ?>
     <h3 class="rubrik"><?= h((string) $rubrik) ?></h3>
 <?php endif; ?>
   <div class="galerie">
 <?php foreach ($gruppe as $w):
-    $thumb = '?' . h(http_build_query(['i' => $w['rel'], 's' => 't', 'v' => $w['v']]));
-    $gross = '?' . h(http_build_query(['i' => $w['rel'], 's' => 'l', 'v' => $w['v']]));
+    $bildUrl = fn(string $s) => '?' . h(http_build_query(['i' => $w['rel'], 's' => $s, 'v' => $w['v']]));
+    $thumb = $bildUrl('t');
+    $gross = $bildUrl('l');
+    $laenge = max($w['bw'], $w['bh']);
+    $srcset = '';
+    if ($laenge > GROESSEN['k']) { // zwei Vorschaugrößen, der Browser nimmt die passende (Breiten ohne Hochskalieren)
+        $breite = fn(int $stufe) => (int)round($w['bw'] * min(1, $stufe / $laenge));
+        $srcset = $bildUrl('k') . ' ' . $breite(GROESSEN['k']) . 'w, ' . $thumb . ' ' . $breite(GROESSEN['t']) . 'w';
+    }
 ?>
     <a class="item" href="<?= $gross ?>" style="--r:<?= $w['ratio'] ?>"
        data-titel="<?= h($w['titel']) ?>"
        data-meta="<?= h($w['meta']) ?>" data-text="<?= h($w['text']) ?>">
-      <img src="<?= $thumb ?>" alt="<?= h($w['titel']) ?>" loading="lazy" decoding="async">
-      <figcaption><b><?= h($w['titel']) ?></b><span><?= h($w['jahr']) ?></span></figcaption>
+      <img src="<?= $thumb ?>"<?php if ($srcset !== ''): ?> srcset="<?= $srcset ?>" sizes="(max-width:600px) 100vw, calc(<?= $w['ratio'] ?> * clamp(150px, 21vw, 260px) * 1.15)"<?php endif; ?> alt="<?= h($w['titel']) ?>" loading="lazy" decoding="async">
+      <figcaption><b title="<?= h($w['titel']) ?>"><?= h($w['titel']) ?></b><span><?= h($w['jahr']) ?></span></figcaption>
     </a>
 <?php endforeach; ?>
   </div>

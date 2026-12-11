@@ -31,7 +31,7 @@ texte/vita.txt          Vita
 texte/ausstellungen.txt Ausstellungen
 texte/links.txt         Links, Artikel, Literatur
 impressum.html          optional, nicht vorhanden; wird in der Fußzeile verlinkt, wenn es existiert
-cache/                  wird zur Laufzeit angelegt (verkleinerte JPEGs), gehört nicht ins Repository und wird nicht hochgeladen
+cache/                  wird zur Laufzeit angelegt (verkleinerte WebP- oder JPEG-Bilder), gehört nicht ins Repository und wird nicht hochgeladen
 ```
 
 Der Ordner `werke` ist im Auslieferungsstand leer (nur `.htaccess`). Die echten Bilder liefern die Eltern.
@@ -39,7 +39,7 @@ Der Ordner `werke` ist im Auslieferungsstand leer (nur `.htaccess`). Die echten 
 ## Aufbau von index.php (in dieser Reihenfolge)
 
 1. **Einstellungen** (oben, für Redakteure gedacht): `$titel`, `$untertitel`, `$zeigeUntertitel`, `$werkeTitel` (Überschrift über den Bildern, leer = keine), `$copyright` (leer = `$titel`), `$email` (leer = kein Link), `$ordner` (`werke`), `$texte` (`texte`).
-2. **Konstanten:** `BILD_ENDUNGEN` (jpg, jpeg, png, webp, gif), `GROESSEN` (`t` = 700, `l` = 2200 Pixel längste Seite), `SEITEN` (Adresse => [Menüname, Datei, Art], Art ist `zeitleiste` oder `links`), `FELD_ALIAS` (Schreibvarianten der Werkangaben).
+2. **Konstanten:** `BILD_ENDUNGEN` (jpg, jpeg, png, webp, gif), `GROESSEN` (`k` = 450, `t` = 800, `l` = 2200 Pixel längste Seite), `SEITEN` (Adresse => [Menüname, Datei, Art], Art ist `zeitleiste` oder `links`), `FELD_ALIAS` (Schreibvarianten der Werkangaben).
 3. **Hilfsfunktionen:** `h()` (HTML-Escape), `inline()` (Escape plus `[Text](http(s)://...)` als Link mit `target=_blank rel="noopener noreferrer"`), `ist_bild()`, `schoen()` (entfernt führende Zahl und ersetzt `_` durch Leerzeichen), `lade_text()` (BOM entfernen, Windows-1252 nach UTF-8 falls nötig), `lese_zeilen()`, `parse_zeitleiste()`, `parse_links()`, `exif_ausrichtung()`, `verkleinert()`, `lese_info()`, `sammle()`.
 4. **Bildauslieferung** (vor jeglicher HTML-Ausgabe): Aufruf `?i=<relativer Pfad in werke>&s=t|l&v=<mtime>`.
 5. **Seiten einlesen:** alle `SEITEN` parsen, `$bloecke[$key]` nur wenn Inhalt vorhanden. `$aktiv` kommt aus `?seite=`, unbekannt oder leer fällt auf `werke` zurück.
@@ -66,7 +66,7 @@ Der Ordner `werke` ist im Auslieferungsstand leer (nur `.htaccess`). Die echten 
 
 - Sortierung `natcasesort` nach Dateiname. Erst Bilder direkt in `werke/`, dann je Unterordner (ebenfalls `natcasesort`). Nur **eine** Unterordner-Ebene.
 - Namen mit führendem Punkt werden ignoriert (Datei und Ordner). Das ist der dokumentierte Weg, ein Werk auszublenden.
-- Unterordnername (durch `schoen()` bereinigt) = Abschnitt: `<section class="gruppe">` mit `h3.rubrik` und eigenem `.galerie`, auch bei nur einem Unterordner. Bilder im Wurzelordner bilden den ersten Abschnitt ohne Überschrift. Es gibt keine Rubrikauswahl (Filter) mehr.
+- Unterordnername (durch `schoen()` bereinigt) = Abschnitt: `<section class="gruppe">` mit `h3.rubrik` und eigenem `.galerie`, auch bei nur einem Unterordner. Bilder im Wurzelordner bilden den ersten Abschnitt ohne Überschrift. Es gibt keine Rubrikauswahl (Filter) mehr. Bei mehr als einem Abschnitt steht über den Bildern eine Sprungleiste (`nav.kopf.kopf-nav`) mit Ankerlinks `#abschnitt-N` (N = laufende Nummer, `section.gruppe` trägt die passende `id`). Der Wurzelabschnitt heißt dort `$werkeTitel` (leer: "Werke"). Bei nur einem Abschnitt bleibt `h2.kopf` mit `$werkeTitel`. Weiches Scrollen nur ohne `prefers-reduced-motion`.
 - Seitenverhältnis aus `getimagesize`, bei EXIF-Orientierung 5 bis 8 vertauscht (für das Layout).
 
 ### Vita und Ausstellungen (`parse_zeitleiste`)
@@ -97,11 +97,11 @@ Zeilenweise, nach `lese_zeilen()` (Leerzeilen und Zeilen mit `//` am Anfang entf
 
 ## Bildverarbeitung und Caching
 
-- `verkleinert($pfad, $max)`: erzeugt `cache/<md5(pfad|mtime|max)>.jpg` (JPEG, Qualität 86, progressiv), längste Seite höchstens `$max`, nie hochskaliert. Transparenz wird auf Weiß gesetzt. EXIF-Rotation für 3, 6, 8 (gespiegelte Varianten 2, 4, 5, 7 werden nicht korrigiert). Schreiben über temporäre Datei und `rename`.
+- `verkleinert($pfad, $max)`: erzeugt `cache/<md5(pfad|mtime|max)>.webp` (WebP, Qualität 78, ab 1000 px 85; ohne WebP-Unterstützung in GD `.jpg`, Qualität 80 bzw. 86, progressiv, geprüft über `webp_moeglich()`), längste Seite höchstens `$max`, nie hochskaliert. Transparenz wird auf Weiß gesetzt. EXIF-Rotation für 3, 6, 8 (gespiegelte Varianten 2, 4, 5, 7 werden nicht korrigiert). Schreiben über temporäre Datei und `rename`.
 - Fällt auf das Original zurück, wenn GD fehlt, `cache/` nicht angelegt werden kann oder das Bild nicht dekodiert wird.
 - `memory_limit` wird zur Laufzeit auf 1024M angehoben (`@ini_set`).
 - Header: `Cache-Control: public, max-age=2592000`. Die URL enthält `v=<mtime>`, dadurch wird bei ausgetauschtem Bild neu geladen.
-- Vorschau `s=t` (700 px) im Raster, Großansicht `s=l` (2200 px) in der Lightbox. Das Original wird nie ausgeliefert, solange GD arbeitet.
+- Raster: `<img src=…s=t srcset=…s=k 450w, …s=t 800w>` mit `sizes` (ab 600 px Breite `Seitenverhältnis * clamp(150px,21vw,260px) * 1.15`, darunter `100vw`). Die `w`-Werte sind die tatsächlichen Pixelbreiten (längste Seite, nie hochskaliert), `srcset` entfällt bei Originalen bis 450 px. Großansicht `s=l` (2200 px) in der Lightbox. Das Original wird nie ausgeliefert, solange GD arbeitet.
 
 ## Sicherheit
 
