@@ -423,6 +423,15 @@ h1 a{text-decoration:none}
 .seiten a{font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;color:var(--mut);padding:3px 0;border-bottom:1px solid transparent}
 .seiten a:hover{color:var(--fg)}
 .seiten a[aria-current=page]{color:var(--fg);border-bottom-color:var(--fg)}
+.js body{padding-top:var(--kopf,0)}
+.js header{position:fixed;top:0;left:0;right:0;z-index:5;background:var(--bg);border-bottom:1px solid transparent;transition:padding .2s,border-color .2s}
+.js h1{transition:font-size .2s}
+.js .sub{transition:opacity .15s}
+.js header.klein{padding-top:10px;padding-bottom:8px;border-bottom-color:var(--line)}
+.js header.klein h1{font-size:20px}
+.js header.klein .sub{display:none}
+.js header.klein .seiten{margin-top:4px}
+@media (prefers-reduced-motion:reduce){.js header,.js h1{transition:none}}
 .gruppe+.gruppe{margin-top:64px}
 .rubrik{font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--fg);margin:0 0 20px}
 .galerie{display:flex;flex-wrap:wrap;gap:clamp(14px,2vw,28px)}
@@ -444,6 +453,7 @@ main{padding-bottom:64px}
 .kopf-nav a{color:inherit;text-decoration:none}
 .kopf-nav a:hover,.kopf-nav a:focus-visible{color:var(--fg)}
 .gruppe{scroll-margin-top:24px}
+.js .gruppe{scroll-margin-top:96px}
 .text>h2:first-child,.zeit>h2:first-child{margin-top:0}
 .text p{margin:0 0 .9em;max-width:44em}
 .text a{text-decoration:underline;text-decoration-color:#b5b5b5;text-underline-offset:3px}
@@ -486,6 +496,7 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
 </style>
 </head>
 <body>
+<script>document.documentElement.className='js'</script>
 <header>
   <h1><a href="?"><?= h($titel) ?></a></h1>
 <?php if ($zeigeUntertitel && $untertitel !== ''): ?>
@@ -500,6 +511,26 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
   </nav>
 <?php endif; ?>
 </header>
+<script>
+(function () {
+  var k = document.querySelector('header'), klein = false;
+  function mass() { // Platz für den festen Kopf: Höhe im großen Zustand
+    var war = k.classList.contains('klein');
+    k.classList.remove('klein');
+    document.body.style.setProperty('--kopf', k.offsetHeight + 'px');
+    if (war) k.classList.add('klein');
+  }
+  function scroll() {
+    var y = window.pageYOffset;
+    if (!klein && y > 40) { klein = true; k.classList.add('klein'); }
+    else if (klein && y < 10) { klein = false; k.classList.remove('klein'); }
+  }
+  mass(); scroll();
+  window.addEventListener('scroll', scroll, { passive: true });
+  window.addEventListener('resize', mass);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(mass);
+})();
+</script>
 
 <main>
 <?php if ($aktiv === 'werke'): ?>
