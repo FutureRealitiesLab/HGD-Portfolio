@@ -11,9 +11,9 @@ Diese Datei beschreibt das Projekt für KI-Assistenten (Claude Code) und Entwick
 
 ## Harte Randbedingungen
 
-- Ein einziges Skript `index.php`. Keine Datenbank, kein Build-Schritt, kein Framework, keine Composer- oder npm-Abhängigkeiten.
+- Die Website ist ein einziges Skript `index.php`, die Verwaltung ein zweites (`verwalten.php`). Keine Datenbank, kein Build-Schritt, kein Framework, keine Composer- oder npm-Abhängigkeiten.
 - PHP 8.0 oder neuer (`match`, `str_contains`, `str_starts_with`). GD und mbstring werden benutzt, exif optional.
-- Keine externen Anfragen im Browser: keine CDNs, keine Google Fonts, kein Tracking, keine Cookies. Die Schrift liegt lokal in `fonts/` (Datenschutz nach DSGVO).
+- Keine externen Anfragen im Browser: keine CDNs, keine Google Fonts, kein Tracking, keine Cookies für Besucher (nur die Verwaltung setzt ein Sitzungs-Cookie). Die Schrift liegt lokal in `fonts/` (Datenschutz nach DSGVO).
 - Redakteure sind keine Entwickler. Alles, was sie ändern, muss mit einem Texteditor und Hochladen gehen. Kommentare in den Inhaltsdateien sind Dokumentation für sie und gehören dort hin.
 - Texte, die für Pablo geschrieben werden (Chat, Doku, Inhaltsdateien), enthalten **keine Gedankenstriche** (weder Geviert- noch Halbgeviertstrich). Stattdessen Komma, Doppelpunkt, "bis" oder einen Bindestrich in Wörtern.
 
@@ -21,6 +21,8 @@ Diese Datei beschreibt das Projekt für KI-Assistenten (Claude Code) und Entwick
 
 ```
 index.php               gesamte Anwendung (Einstellungen, Funktionen, Bildauslieferung, HTML, CSS, JS)
+verwalten.php           Verwaltung im Browser (Login, Bilder, Texte, Backup, Papierkorb)
+verwaltung-daten/       nur .htaccess im Repository; Passwort, Papierkorb, Sicherungen entstehen auf dem Server
 README.md               Anleitung für Menschen
 CLAUDE.md               diese Datei
 fonts/                  Noto Sans Variable (woff2: latin, latin-ext) und OFL-Lizenztext
@@ -108,7 +110,18 @@ Zeilenweise, nach `lese_zeilen()` (Leerzeilen und Zeilen mit `//` am Anfang entf
 - Pfadzugriff: `realpath` der Anfrage muss mit `realpath(werke) . DIRECTORY_SEPARATOR` beginnen, muss eine Datei sein und eine erlaubte Bildendung haben, sonst 404. Null-Bytes und Array-Parameter werden abgefangen. Getestet: `?i=../index.php`, `.txt`-Zugriff und `i[]=` liefern 404.
 - Jede Ausgabe läuft über `h()` oder `inline()`. Links werden nur für `http://` und `https://` erzeugt (kein `javascript:`).
 - `werke/.htaccess` sperrt den direkten Zugriff auf Originale (nur Apache 2.4). Unter nginx muss das in der Serverkonfiguration nachgebildet werden.
-- Es gibt kein Login und keine Schreibzugriffe über das Web, außer dem Anlegen von `cache/`.
+- `index.php` schreibt nichts außer `cache/`. Schreibzugriffe über das Web gibt es nur in `verwalten.php` nach Anmeldung.
+- Beide Skripte leiten außerhalb von localhost auf `https://` um.
+
+## Verwaltung (`verwalten.php`)
+
+- Einzeldatei mit PHP-API (`POST`, Feld `aktion`, Antwort JSON) und eingebettetem HTML, CSS, JS. Jede Anfrage braucht Sitzung und CSRF-Token.
+- Einrichten nur, wenn `verwaltung-daten/einrichten.txt` existiert (Einrichtungswort), danach liegt der Passwort-Hash in `verwaltung-daten/zugang.php`. 5 Fehlversuche je IP sperren 15 Minuten.
+- Ordner und Dateinamen aus Anfragen werden gegen die vorhandenen Ordner geprüft bzw. bereinigt (`werk_ordner()`, `werk_bild()`, `sauber()`). Bilder werden immer mit GD neu als JPEG (Qualität 90, max. 2200 px) gespeichert, vorher im Browser verkleinert.
+- TIFF und PSD/PSB liest ein eigener Decoder im Skript von `verwalten.php` (`liesTiff()`, `liesPsd()`), ohne Bibliothek. TIFF: unkomprimiert, LZW, PackBits, Deflate, Streifen und Kacheln, 1/8/16 Bit, Grau, Palette, RGB, CMYK. Nicht: BigTIFF, JPEG-Kompression, Fax. PSD: nur die Gesamtansicht (8/16 Bit, Grau, RGB, CMYK). CMYK wird ohne Farbprofil umgerechnet. Höchstens 150 Megapixel.
+- Löschen verschiebt nach `verwaltung-daten/papierkorb`. Wiederherstellen einer ZIP (in 1-MB-Stücken hochgeladen) prüft alle Einträge, legt eine Sicherung an und ersetzt dann die Werke. Nur Bilder und `.txt` in `werke/`, `werke/<Ordner>/` und `texte/` werden übernommen.
+- Vorschaubilder kommen aus `index.php?i=` bzw. `?b=`. Das Format der Werk-Textdatei (`lese_werk()`, Aktion `speichern`) muss zu `lese_info()` und zum Werke-Editor passen.
+- Sobald damit gepflegt wird, ist der Server der maßgebliche Stand: beim Deploy `werke/`, `texte/` und `verwaltung-daten/` nicht überschreiben (`.htaccess` ausgenommen).
 
 ## Frontend
 
@@ -153,7 +166,7 @@ REMOTE_DIR="/htdocs"                # Zielordner auf dem Server
 
 lftp -u "$USER" "$HOST" -e "set ssl:verify-certificate yes; \
 mirror -R --only-newer --verbose \
-  --exclude-glob cache/ --exclude-glob .DS_Store \
+  --exclude-glob cache/ --exclude-glob werke/ --exclude-glob texte/ --exclude-glob .DS_Store \
   --exclude-glob README.md --exclude-glob CLAUDE.md --exclude-glob deploy.sh \
   . $REMOTE_DIR; bye"
 ```

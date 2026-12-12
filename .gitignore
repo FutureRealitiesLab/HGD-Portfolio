@@ -13,3 +13,8 @@ Thumbs.db
 *.key
 .env
 
+
+# Passwort, Papierkorb und Sicherungen der Verwaltung
+verwaltung-daten/*
+!verwaltung-daten/.htaccess
+einrichten.txt

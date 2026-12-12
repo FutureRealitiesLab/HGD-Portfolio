@@ -1,0 +1,2 @@
+# Passwort, Papierkorb und Sicherungen sind nie direkt abrufbar (Apache 2.4).
+Require all denied

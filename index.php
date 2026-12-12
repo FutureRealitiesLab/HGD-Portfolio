@@ -20,6 +20,14 @@ $ordner          = 'werke';                       // Ordner mit Bildern und Text
 $texte           = 'texte';                      // Ordner mit vita.txt, ausstellungen.txt und links.txt
 
 // ---------- Ab hier muss nichts geändert werden ----------
+// Nur verschlüsselt ausliefern (ausgenommen beim Ausprobieren auf dem eigenen Rechner)
+$host = strtolower((string)preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''));
+if ($host !== '' && !in_array($host, ['localhost', '127.0.0.1', '[::1]'], true)
+    && (empty($_SERVER['HTTPS']) || $_SERVER['HTTPS'] === 'off')
+    && ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') !== 'https' && ($_SERVER['SERVER_PORT'] ?? '') !== '443') {
+    header('Location: https://' . $host . ($_SERVER['REQUEST_URI'] ?? '/'), true, 301);
+    exit;
+}
 const BILD_ENDUNGEN = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
 const GROESSEN      = ['k' => 450, 't' => 800, 'l' => 2200]; // längste Seite in Pixel: kleine Vorschau / Vorschau / Großansicht
 const SEITEN        = [                          // Adresse => [Name im Menü, Datei, Art]

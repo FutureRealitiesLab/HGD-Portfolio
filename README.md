@@ -1,6 +1,6 @@
 # Portfolio Hans Georg Dornhege
 
-Eine schlichte Website für Bilder, Vita, Ausstellungen und Links. Es gibt kein Login und keine Datenbank. Alles, was sich ändern kann, steht in einfachen Textdateien und in einem Bilderordner. Wer eine Datei ändern und hochladen kann, kann die Seite pflegen.
+Eine schlichte Website für Bilder, Vita, Ausstellungen und Links. Es gibt keine Datenbank. Besucher brauchen kein Login, nur die Verwaltung zum Pflegen der Inhalte ist mit einem Passwort geschützt. Alles, was sich ändern kann, steht in einfachen Textdateien und in einem Bilderordner. Wer eine Datei ändern und hochladen kann, kann die Seite pflegen.
 
 Die Seite zeigt alle Bilder als Vorschau. Ein Klick vergrößert ein Bild, mit den Pfeiltasten (am Handy durch Wischen oder Antippen der linken oder rechten Bildhälfte) geht es zum vorherigen oder nächsten Bild.
 
@@ -8,6 +8,8 @@ Die Seite zeigt alle Bilder als Vorschau. Ein Klick vergrößert ein Bild, mit d
 
 ```
 index.php              die Seite selbst, oben stehen ein paar Einstellungen
+verwalten.php          Verwaltung im Browser (siehe unten)
+verwaltung-daten/      Passwort, Papierkorb und Sicherungen (geschützt)
 werke/                 Bilder und je eine Textdatei dazu
   01_Mama/             optional: Unterordner werden zu Abschnitten mit Überschrift
     01_Abendlicht.jpg
@@ -48,6 +50,27 @@ Die **erste Zeile** ist der Titel, die **zweite Zeile** die Unterzeile (zum Beis
 **Abschnitte:** Jeder Unterordner in `werke` wird auf der Seite zu einem eigenen Abschnitt mit dem Ordnernamen als Überschrift, zum Beispiel ein Ordner pro Künstlerin oder Künstler, oder pro Werkgruppe. Die Abschnitte stehen in umgekehrter Reihenfolge der Ordnernamen, Ordner mit der höchsten Zahl oder dem höchsten Jahr zuerst (`2019_Mama` steht vor `2005_Landschaft`). Vorangestellte Zahlen und Unterstriche werden nicht angezeigt (`02_Mama` wird zu "Mama"). Bilder direkt in `werke` stehen oben ohne Überschrift. Gibt es mindestens einen Unterordner, steht über den Bildern eine Sprungleiste `Werke (Auswahl) | Ordner 1 | Ordner 2`. Ein Klick springt zum jeweiligen Abschnitt. Der erste Eintrag trägt den Namen aus `$werkeTitel` in `index.php`. Es wird nur eine Ebene Unterordner gelesen.
 
 **Ein Werk entfernen:** Bild und Textdatei löschen. **Vorübergehend ausblenden:** einen Punkt an den Anfang des Dateinamens setzen (`.abendlicht.jpg`). Dateien und Ordner, die mit einem Punkt beginnen, ignoriert die Seite.
+
+## Verwaltung im Browser
+
+Unter `https://deine-adresse/verwalten.php` lassen sich die Inhalte direkt im Browser pflegen, auch vom Tablet oder Handy:
+
+- **Bilder:** in das Fenster ziehen oder auswählen. Es gehen JPG, PNG, WebP, GIF, TIFF und PSD. Sie werden vor dem Hochladen auf höchstens 2200 Pixel verkleinert und als JPG gespeichert. PSD-Dateien in Photoshop mit "Kompatibilität maximieren" speichern. Ein Klick auf ein Bild öffnet Titel, Unterzeile, Beschreibung und Ordner, außerdem kann man es löschen.
+- **Ordner:** neu anlegen, umbenennen, leere Ordner löschen.
+- **Texte:** Vita, Ausstellungen und Links samt dem Bild unter dem Text.
+- **Backup:** alle Bilder und Texte als ZIP herunterladen und eine solche ZIP wiederherstellen. Vor jedem Wiederherstellen sichert der Server den bisherigen Stand selbst (die letzten drei bleiben).
+- **Papierkorb:** gelöschte Bilder zurückholen.
+
+**Wichtig:** Wird so gepflegt, ist der Stand auf dem Server das Original. Dann nur noch die Programmdateien hochladen, nicht mehr `werke` und `texte`, sonst gehen Änderungen verloren. Die großen Originalfotos extra aufbewahren.
+
+### Einmal einrichten (IONOS oder anderer Hoster)
+
+1. In der Verwaltung des Hosters prüfen: PHP 8.0 oder neuer und ein SSL-Zertifikat für die Adresse (`https://`).
+2. `index.php`, `verwalten.php` und den Ordner `verwaltung-daten` (mit der versteckten Datei `.htaccess`) per SFTP hochladen.
+3. Auf dem eigenen Rechner eine Textdatei `einrichten.txt` anlegen, ein selbst gewähltes Wort hineinschreiben und sie in den Ordner `verwaltung-daten` auf dem Server legen.
+4. `https://deine-adresse/verwalten.php` öffnen, das Wort eingeben und ein Passwort (mindestens 10 Zeichen) festlegen. Die Datei `einrichten.txt` wird danach automatisch gelöscht.
+
+**Passwort vergessen:** `verwaltung-daten/zugang.php` per SFTP löschen und ab Schritt 3 wiederholen.
 
 ## Vita, Ausstellungen und Links ändern
 
