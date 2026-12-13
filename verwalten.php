@@ -262,6 +262,13 @@ function upload(string $feld): string
 
 // ---------- Sicherung und Wiederherstellung ----------
 /** Alle Inhaltsdateien: ZIP-Name => Pfad */
+/** Dateiname des Bildes, das auf der Website groß oben steht (leer = keines). */
+function startbild(): string
+{
+    $datei = __DIR__ . '/' . WERKE . '/_startbild.txt';
+    return is_file($datei) ? trim(lade_text($datei)) : '';
+}
+
 function inhalte(): array
 {
     $liste = [];
@@ -461,13 +468,22 @@ function aktion(string $a): array
                 }
                 $texte[$k] = ['label' => $label, 'inhalt' => lade_text(__DIR__ . '/' . TEXTE . "/$k.txt"), 'bild' => $bild];
             }
-            return ['ordner' => $ordner, 'papierkorb' => $korb, 'sicherungen' => $sich, 'texte' => $texte];
+            return ['ordner' => $ordner, 'startbild' => startbild(), 'papierkorb' => $korb, 'sicherungen' => $sich, 'texte' => $texte];
 
         case 'hochladen':
             $dir = werk_ordner(p('ordner'));
             $stamm = freier_stamm($dir, sauber(pathinfo(p('name'), PATHINFO_FILENAME)));
             als_jpeg(upload('datei'), "$dir/$stamm.jpg");
             return ['name' => "$stamm.jpg"];
+
+        case 'startbild': // großes Bild oben auf der Website, nur aus dem Hauptordner
+            $name = basename(werk_bild('', p('name')));
+            if (p('an') === '1') {
+                schreibe(__DIR__ . '/' . WERKE . '/_startbild.txt', "$name\n");
+            } elseif (startbild() === $name) {
+                @unlink(__DIR__ . '/' . WERKE . '/_startbild.txt');
+            }
+            return [];
 
         case 'speichern':
             $bild = werk_bild(p('ordner'), p('name'));
@@ -796,6 +812,20 @@ dialog #dstatus{color:#a11;font-size:14px;min-height:1.5em;margin:8px 0 0}
 .meldung{color:#a11}
 .hinweis{color:#6f6f6f;font-size:14px;max-width:44em}
 #seitenbild img{max-width:240px;display:block;margin-bottom:10px}
+#schnitt{text-align:center}
+#schnitt p{margin:0 0 10px}
+.buehne{display:inline-block;position:relative;overflow:hidden;line-height:0;touch-action:none;cursor:crosshair;background:#f1f1f1;user-select:none}
+.buehne canvas{max-width:100%;max-height:56vh}
+.auswahl{position:absolute;border:1px solid #fff;outline:1px solid #111;box-shadow:0 0 0 9999px rgba(0,0,0,.45)}
+.auswahl i{position:absolute;width:14px;height:14px;background:#fff;border:1px solid #111}
+.auswahl i:nth-child(1){left:0;top:0}
+.auswahl i:nth-child(2){right:0;top:0}
+.auswahl i:nth-child(3){left:0;bottom:0}
+.auswahl i:nth-child(4){right:0;bottom:0}
+#schnitt .reihe{justify-content:center;margin-top:12px}
+#schnitt label{margin:12px auto 0;max-width:340px}
+#schnitt input[type=range]{border:0;padding:0;max-width:340px;display:block;margin:0 auto}
+@media (max-width:700px){dialog#schnitt{padding:12px}.buehne canvas{max-height:40vh}#schnitt button{font-size:14px;padding:7px 10px}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -891,6 +921,7 @@ dialog #dstatus{color:#a11;font-size:14px;min-height:1.5em;margin:8px 0 0}
       <label for="d-unter">Unterzeile (Technik, Maße, Ort, Jahr)</label><input id="d-unter">
       <label for="d-text">Beschreibung (optional)</label><textarea id="d-text" rows="5"></textarea>
       <label for="d-ordner">Ordner</label><select id="d-ordner"></select>
+      <label id="d-start-zeile" style="color:#111;font-size:15px"><input type="checkbox" id="d-start" style="width:auto;margin-right:8px">Als großes Startbild zeigen</label>
       <p id="dstatus"></p>
       <div class="reihe">
         <button class="haupt" id="d-weiter">Speichern und weiter</button>
@@ -899,6 +930,23 @@ dialog #dstatus{color:#a11;font-size:14px;min-height:1.5em;margin:8px 0 0}
         <button class="rot" id="d-weg">Löschen</button>
       </div>
     </div>
+  </div>
+</dialog>
+<dialog id="schnitt">
+  <p id="s-name"></p>
+  <div class="buehne" id="s-buehne"><canvas id="s-bild"></canvas><div class="auswahl" id="s-auswahl"><i></i><i></i><i></i><i></i></div></div>
+  <p class="hinweis" style="margin:8px auto 0">Zum Zuschneiden mit Maus oder Finger einen Rahmen über das Bild ziehen.</p>
+  <label for="s-fein">Gerade richten: <span id="s-grad"></span></label><input type="range" id="s-fein" min="-10" max="10" step="0.1">
+  <div class="reihe">
+    <button id="s-links">Nach links drehen</button>
+    <button id="s-rechts">Nach rechts drehen</button>
+    <button id="s-neu">Zurücksetzen</button>
+  </div>
+  <div class="reihe">
+    <button class="haupt" id="s-hoch">Hochladen</button>
+    <button id="s-alle">Diese und alle übrigen hochladen</button>
+    <button id="s-weiter">Dieses Bild auslassen</button>
+    <button id="s-ab">Abbrechen</button>
   </div>
 </dialog>
 <div id="status" hidden></div>
@@ -979,7 +1027,7 @@ dialog #dstatus{color:#a11;font-size:14px;min-height:1.5em;margin:8px 0 0}
     $('gitter').replaceChildren.apply($('gitter'), o.bilder.map(function (b) {
       var k = el('button', '', { className: 'karte' + (b.titel ? '' : ' offen') });
       k.append(el('img', '', { src: werkeUrl(o.name, b) + '&s=k', loading: 'lazy', alt: '' }),
-        el('b', b.titel || b.name), el('span', b.unterzeile));
+        el('b', b.titel || b.name), el('span', (!o.name && daten.startbild === b.name ? 'Startbild · ' : '') + b.unterzeile));
       k.onclick = function () { oeffne(b); };
       return k;
     }));
@@ -1036,7 +1084,7 @@ dialog #dstatus{color:#a11;font-size:14px;min-height:1.5em;margin:8px 0 0}
   }
 
   // ---------- Werk bearbeiten ----------
-  function werte() { return JSON.stringify([$('d-titel').value, $('d-unter').value, $('d-text').value, $('d-ordner').value]); }
+  function werte() { return JSON.stringify([$('d-titel').value, $('d-unter').value, $('d-text').value, $('d-ordner').value, $('d-start').checked]); }
 
   function oeffne(b) {
     offen = { bild: b, ordner: ordner };
@@ -1045,6 +1093,9 @@ dialog #dstatus{color:#a11;font-size:14px;min-height:1.5em;margin:8px 0 0}
     $('d-ordner').replaceChildren.apply($('d-ordner'), daten.ordner.map(function (o) {
       return el('option', o.name || 'Hauptordner', { value: o.name, selected: o.name === ordner });
     }));
+    $('d-start').checked = !ordner && daten.startbild === b.name;
+    $('d-start-zeile').hidden = !!ordner;
+    $('d-ordner').onchange = function () { $('d-start-zeile').hidden = !!this.value; };
     $('dstatus').textContent = '';
     offen.alt = werte();
     if (!$('dlg').open) $('dlg').showModal();
@@ -1057,6 +1108,8 @@ dialog #dstatus{color:#a11;font-size:14px;min-height:1.5em;margin:8px 0 0}
     $('dstatus').textContent = '';
     var ok = await tue(async function () {
       await api('speichern', { ordner: offen.ordner, name: offen.bild.name, titel: $('d-titel').value, unterzeile: $('d-unter').value, text: $('d-text').value });
+      if (!offen.ordner && !ziel) await api('startbild', { name: offen.bild.name, an: $('d-start').checked ? '1' : '0' });
+      if (!offen.ordner && ziel && daten.startbild === offen.bild.name) await api('startbild', { name: offen.bild.name, an: '0' });
       if (ziel !== offen.ordner) await api('verschieben', { ordner: offen.ordner, name: offen.bild.name, ziel: ziel });
     }, 'Gespeichert.');
     if (!ok) return;
@@ -1288,30 +1341,152 @@ dialog #dstatus{color:#a11;font-size:14px;min-height:1.5em;margin:8px 0 0}
     }
   }
 
-  // ---------- Hochladen: erst im Browser verkleinern ----------
-  async function verkleinere(datei) {
-    var q = await liesDatei(datei), quer = q.winkel % 180 !== 0;
-    var f = Math.min(1, <?= MAXKANTE ?> / Math.max(q.bild.width, q.bild.height));
-    var bw = Math.max(1, Math.round(q.bild.width * f)), bh = Math.max(1, Math.round(q.bild.height * f));
-    var c = el('canvas', '', { width: quer ? bh : bw, height: quer ? bw : bh });
+  // ---------- Drehen und Zuschneiden ----------
+  // Maße des Bildes nach dem Drehen (umschließendes Rechteck)
+  function gedreht(bild, grad) {
+    var r = grad * Math.PI / 180, c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
+    return { b: bild.width * c + bild.height * s, h: bild.width * s + bild.height * c };
+  }
+
+  // Zeichnet den Ausschnitt (Anteile 0 bis 1) des gedrehten Bildes, längste Seite höchstens "kante"
+  function zeichneBild(c, bild, grad, aus, kante) {
+    var g0 = gedreht(bild, grad);
+    var f = Math.min(1, kante / Math.max(aus.b * g0.b, aus.h * g0.h));
+    c.width = Math.max(1, Math.round(aus.b * g0.b * f));
+    c.height = Math.max(1, Math.round(aus.h * g0.h * f));
     var g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
     g.imageSmoothingQuality = 'high';
-    g.translate(c.width / 2, c.height / 2);
-    g.rotate(q.winkel * Math.PI / 180);
-    g.drawImage(q.bild, -bw / 2, -bh / 2, bw, bh);
+    g.translate((0.5 - aus.x) * g0.b * f, (0.5 - aus.y) * g0.h * f);
+    g.rotate(grad * Math.PI / 180);
+    g.drawImage(bild, -bild.width * f / 2, -bild.height * f / 2, bild.width * f, bild.height * f);
+  }
+
+  // Größter Ausschnitt ohne weiße Ecken nach dem Geraderichten
+  function ohneEcken(bild, viertel, fein) {
+    var quer = viertel % 180 !== 0, w = quer ? bild.height : bild.width, h = quer ? bild.width : bild.height;
+    var r = Math.abs(fein) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    var k = Math.min(w / (w * c + h * s), h / (w * s + h * c));
+    var g = gedreht(bild, viertel + fein), b = w * k / g.b, hh = h * k / g.h;
+    return { x: (1 - b) / 2, y: (1 - hh) / 2, b: b, h: hh };
+  }
+
+  /** Zeigt das Fenster zum Drehen und Zuschneiden. Antwort: was tun, mit welchem Winkel und Ausschnitt. */
+  async function bearbeite(q, name, nummer, anzahl) {
+    var klein = q.bild, gross = Math.max(q.bild.width, q.bild.height);
+    if (gross > 1600) {
+      klein = await createImageBitmap(q.bild, { resizeWidth: Math.max(1, Math.round(q.bild.width * 1600 / gross)), resizeHeight: Math.max(1, Math.round(q.bild.height * 1600 / gross)), resizeQuality: 'high' });
+    }
+    var viertel, fein, aus;
+    var voll = function () { return { x: 0, y: 0, b: 1, h: 1 }; };
+    function rahmen() {
+      var st = $('s-auswahl').style;
+      st.left = aus.x * 100 + '%'; st.top = aus.y * 100 + '%'; st.width = aus.b * 100 + '%'; st.height = aus.h * 100 + '%';
+    }
+    function male() {
+      zeichneBild($('s-bild'), klein, viertel + fein, voll(), 1200);
+      $('s-fein').value = fein;
+      $('s-grad').textContent = fein.toFixed(1).replace('.', ',') + ' Grad';
+      rahmen();
+    }
+    function zurueck() { viertel = q.winkel; fein = 0; aus = voll(); male(); }
+    function drehe(um) {
+      viertel = (viertel + um + 360) % 360;
+      aus = fein ? ohneEcken(q.bild, viertel, fein) : voll();
+      male();
+    }
+    $('s-links').onclick = function () { drehe(-90); };
+    $('s-rechts').onclick = function () { drehe(90); };
+    $('s-neu').onclick = zurueck;
+    $('s-fein').oninput = function () {
+      fein = Number(this.value);
+      aus = fein ? ohneEcken(q.bild, viertel, fein) : voll();
+      male();
+    };
+
+    // Rahmen ziehen: an den Ecken ändern, innen verschieben, sonst neu aufziehen
+    var zug = null, buehne = $('s-buehne');
+    function punkt(e) {
+      var r = buehne.getBoundingClientRect();
+      var grenze = function (v) { return Math.min(1, Math.max(0, v)); };
+      return { x: grenze((e.clientX - r.left) / r.width), y: grenze((e.clientY - r.top) / r.height), b: r.width, h: r.height };
+    }
+    buehne.onpointerdown = function (e) {
+      var p = punkt(e), ecke = null;
+      [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(function (k) {
+        if (Math.abs(p.x - aus.x - k[0] * aus.b) * p.b < 24 && Math.abs(p.y - aus.y - k[1] * aus.h) * p.h < 24) ecke = k;
+      });
+      var innen = p.x > aus.x && p.x < aus.x + aus.b && p.y > aus.y && p.y < aus.y + aus.h && (aus.b < 0.999 || aus.h < 0.999);
+      if (ecke) zug = { fx: aus.x + (1 - ecke[0]) * aus.b, fy: aus.y + (1 - ecke[1]) * aus.h };
+      else if (innen) zug = { dx: p.x - aus.x, dy: p.y - aus.y };
+      else zug = { fx: p.x, fy: p.y };
+      zug.vorher = aus;
+      buehne.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    };
+    buehne.onpointermove = function (e) {
+      if (!zug) return;
+      var p = punkt(e);
+      if (zug.dx !== undefined) {
+        aus = { x: Math.min(1 - aus.b, Math.max(0, p.x - zug.dx)), y: Math.min(1 - aus.h, Math.max(0, p.y - zug.dy)), b: aus.b, h: aus.h };
+      } else {
+        aus = { x: Math.min(p.x, zug.fx), y: Math.min(p.y, zug.fy), b: Math.abs(p.x - zug.fx), h: Math.abs(p.y - zug.fy) };
+      }
+      rahmen();
+    };
+    buehne.onpointerup = buehne.onpointercancel = function (e) {
+      if (!zug) return;
+      var p = punkt(e);
+      if (aus.b * p.b < 20 || aus.h * p.h < 20) { aus = zug.vorher; rahmen(); } // versehentlicher Klick
+      zug = null;
+    };
+
+    $('s-name').textContent = name + (anzahl > 1 ? ' (Bild ' + nummer + ' von ' + anzahl + ')' : '');
+    $('s-alle').hidden = $('s-weiter').hidden = nummer === anzahl;
+    $('status').hidden = true;
+    zurueck();
+    var dlg = $('schnitt');
+    var was = await new Promise(function (fertig) {
+      var wahl = 'abbrechen';
+      [['s-hoch', 'hochladen'], ['s-alle', 'alle'], ['s-weiter', 'auslassen'], ['s-ab', 'abbrechen']].forEach(function (k) {
+        $(k[0]).onclick = function () { wahl = k[1]; dlg.close(); };
+      });
+      dlg.onclose = function () { fertig(wahl); }; // auch Esc
+      dlg.showModal();
+    });
+    if (klein !== q.bild) klein.close();
+    return { was: was, winkel: viertel + fein, aus: aus };
+  }
+
+  // ---------- Hochladen: erst im Browser verkleinern ----------
+  function alsJpeg(bild, winkel, aus) {
+    var c = el('canvas');
+    zeichneBild(c, bild, winkel, aus, <?= MAXKANTE ?>);
     return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.92); });
   }
 
+  var laeuft = false;
   async function ladeHoch(dateien) {
-    var liste = Array.from(dateien), fehler = [], gut = 0, ziel = ordner;
+    var liste = Array.from(dateien), fehler = [], gut = 0, ziel = ordner, fragen = true;
+    if (laeuft || !liste.length) return;
+    laeuft = true;
     for (var i = 0; i < liste.length; i++) {
-      zeige('Lade Bild ' + (i + 1) + ' von ' + liste.length + ' hoch ...', false, true);
+      var q = null;
       try {
-        await api('hochladen', { ordner: ziel, name: liste[i].name }, await verkleinere(liste[i]));
+        zeige('Öffne Bild ' + (i + 1) + ' von ' + liste.length + ' ...', false, true);
+        q = await liesDatei(liste[i]);
+        var e = { winkel: q.winkel, aus: { x: 0, y: 0, b: 1, h: 1 } };
+        if (fragen) e = await bearbeite(q, liste[i].name, i + 1, liste.length);
+        if (e.was === 'abbrechen') break;
+        if (e.was === 'auslassen') continue;
+        if (e.was === 'alle') fragen = false;
+        zeige('Lade Bild ' + (i + 1) + ' von ' + liste.length + ' hoch ...', false, true);
+        await api('hochladen', { ordner: ziel, name: liste[i].name }, await alsJpeg(q.bild, e.winkel, e.aus));
         gut++;
-      } catch (e) { fehler.push(e.message); }
+      } catch (err) { fehler.push(err.message); }
+      finally { if (q) q.bild.close(); }
     }
+    laeuft = false;
     await lade();
     if (fehler.length) zeige(gut + ' hochgeladen. ' + fehler[0], true);
     else zeige(gut + ' hochgeladen.');
@@ -1352,9 +1527,20 @@ dialog #dstatus{color:#a11;font-size:14px;min-height:1.5em;margin:8px 0 0}
     }, 'Text gespeichert.');
   };
   $('sbild').onchange = function () {
-    var d = this.files[0], feld = this;
-    if (d) tue(async function () { await api('seitenbild', { seite: seite }, await verkleinere(d)); }, 'Bild gespeichert.')
-      .then(function () { feld.value = ''; });
+    var d = this.files[0], feld = this, fuer = seite;
+    if (!d) return;
+    (async function () {
+      var q = null;
+      try {
+        q = await liesDatei(d);
+        var e = await bearbeite(q, d.name, 1, 1);
+        if (e.was === 'hochladen') {
+          var bild = await alsJpeg(q.bild, e.winkel, e.aus);
+          await tue(function () { return api('seitenbild', { seite: fuer }, bild); }, 'Bild gespeichert.');
+        }
+      } catch (err) { zeige(err.message, true); }
+      finally { if (q) q.bild.close(); feld.value = ''; }
+    })();
   };
   $('sbild-weg').onclick = function () {
     if (confirm('Das Bild dieser Seite entfernen?')) tue(function () { return api('seitenbild_weg', { seite: seite }); });

@@ -47,7 +47,9 @@ Die **erste Zeile** ist der Titel, die **zweite Zeile** die Unterzeile (zum Beis
 
 **Reihenfolge:** Die Bilder erscheinen in der Reihenfolge der Dateinamen. Wer sie selbst ordnen möchte, setzt Zahlen davor (`01_`, `02_`, ...). Die Zahlen werden nicht angezeigt.
 
-**Abschnitte:** Jeder Unterordner in `werke` wird auf der Seite zu einem eigenen Abschnitt mit dem Ordnernamen als Überschrift, zum Beispiel ein Ordner pro Künstlerin oder Künstler, oder pro Werkgruppe. Die Abschnitte stehen in umgekehrter Reihenfolge der Ordnernamen, Ordner mit der höchsten Zahl oder dem höchsten Jahr zuerst (`2019_Mama` steht vor `2005_Landschaft`). Vorangestellte Zahlen und Unterstriche werden nicht angezeigt (`02_Mama` wird zu "Mama"). Bilder direkt in `werke` stehen oben ohne Überschrift. Gibt es mindestens einen Unterordner, steht über den Bildern eine Sprungleiste `Werke (Auswahl) | Ordner 1 | Ordner 2`. Ein Klick springt zum jeweiligen Abschnitt. Der erste Eintrag trägt den Namen aus `$werkeTitel` in `index.php`. Es wird nur eine Ebene Unterordner gelesen.
+**Abschnitte:** Jeder Unterordner in `werke` wird auf der Seite zu einem eigenen Abschnitt mit dem Ordnernamen als Überschrift, zum Beispiel ein Ordner pro Künstlerin oder Künstler, oder pro Werkgruppe. Die Abschnitte stehen in umgekehrter Reihenfolge der Ordnernamen, Ordner mit der höchsten Zahl oder dem höchsten Jahr zuerst (`2019_Mama` steht vor `2005_Landschaft`). Vorangestellte Zahlen und Unterstriche werden nicht angezeigt (`02_Mama` wird zu "Mama"). Bilder direkt in `werke` stehen oben ohne Überschrift. Gibt es mindestens einen Unterordner, steht über den Bildern eine Sprungleiste mit den Ordnernamen, ein Klick springt zum jeweiligen Abschnitt. Ohne Unterordner steht dort stattdessen die Überschrift aus `$werkeTitel` in `index.php`. Es wird nur eine Ebene Unterordner gelesen.
+
+**Großes Startbild:** Ein Bild direkt aus `werke` kann groß als erstes erscheinen. In der Verwaltung das Bild anklicken, "Als großes Startbild zeigen" ankreuzen und speichern. Von Hand: eine Datei `werke/_startbild.txt` anlegen, die nur den Dateinamen enthält, zum Beispiel `kohle.jpg`. Es wird linksbündig so groß gezeigt, dass es ganz ins Fenster passt.
 
 **Ein Werk entfernen:** Bild und Textdatei löschen. **Vorübergehend ausblenden:** einen Punkt an den Anfang des Dateinamens setzen (`.abendlicht.jpg`). Dateien und Ordner, die mit einem Punkt beginnen, ignoriert die Seite.
 
@@ -55,7 +57,7 @@ Die **erste Zeile** ist der Titel, die **zweite Zeile** die Unterzeile (zum Beis
 
 Unter `https://deine-adresse/verwalten.php` lassen sich die Inhalte direkt im Browser pflegen, auch vom Tablet oder Handy:
 
-- **Bilder:** in das Fenster ziehen oder auswählen. Es gehen JPG, PNG, WebP, GIF, TIFF und PSD. Sie werden vor dem Hochladen auf höchstens 2200 Pixel verkleinert und als JPG gespeichert. PSD-Dateien in Photoshop mit "Kompatibilität maximieren" speichern. Ein Klick auf ein Bild öffnet Titel, Unterzeile, Beschreibung und Ordner, außerdem kann man es löschen.
+- **Bilder:** in das Fenster ziehen oder auswählen. Es gehen JPG, PNG, WebP, GIF, TIFF und PSD. Vor dem Hochladen öffnet sich ein Fenster: dort kann man das Bild drehen, gerade richten und zuschneiden (Rahmen ziehen), bei mehreren Bildern auch alle übrigen ohne Nachfrage hochladen. Sie werden vor dem Hochladen auf höchstens 2200 Pixel verkleinert und als JPG gespeichert. PSD-Dateien in Photoshop mit "Kompatibilität maximieren" speichern. Ein Klick auf ein Bild öffnet Titel, Unterzeile, Beschreibung und Ordner, außerdem kann man es löschen.
 - **Ordner:** neu anlegen, umbenennen, leere Ordner löschen.
 - **Texte:** Vita, Ausstellungen und Links samt dem Bild unter dem Text.
 - **Backup:** alle Bilder und Texte als ZIP herunterladen und eine solche ZIP wiederherstellen. Vor jedem Wiederherstellen sichert der Server den bisherigen Stand selbst (die letzten drei bleiben).

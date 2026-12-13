@@ -316,6 +316,29 @@ function sammle(string $verz, string $basis, string $katOrdner): array
     return $out;
 }
 
+/** Ein Werk im Raster oder, mit $hero, das große Startbild. Beide öffnen die Großansicht. */
+function werk_html(array $w, bool $hero = false): void
+{
+    $bildUrl = fn(string $s) => '?' . h(http_build_query(['i' => $w['rel'], 's' => $s, 'v' => $w['v']]));
+    $laenge = max($w['bw'], $w['bh']);
+    $srcset = [];
+    if ($laenge > GROESSEN['k']) { // mehrere Größen, der Browser nimmt die passende (Breiten ohne Hochskalieren)
+        foreach ($hero ? ['k', 't', 'l'] : ['k', 't'] as $s) {
+            $srcset[] = $bildUrl($s) . ' ' . (int)round($w['bw'] * min(1, GROESSEN[$s] / $laenge)) . 'w';
+        }
+    }
+    $sizes = $hero ? 'min(92vw, 1404px, calc(75vh * ' . $w['ratio'] . '))'
+        : '(max-width:600px) 100vw, calc(' . $w['ratio'] . ' * clamp(150px, 21vw, 260px) * 1.15)';
+?>
+    <a class="item<?= $hero ? ' hero' : '' ?>" href="<?= $bildUrl('l') ?>" style="--r:<?= $w['ratio'] ?>"
+       data-titel="<?= h($w['titel']) ?>"
+       data-meta="<?= h($w['meta']) ?>" data-text="<?= h($w['text']) ?>">
+      <img src="<?= $bildUrl($hero ? 'l' : 't') ?>"<?php if ($srcset): ?> srcset="<?= implode(', ', $srcset) ?>" sizes="<?= $sizes ?>"<?php endif; ?> alt="<?= h($w['titel']) ?>"<?= $hero ? ' fetchpriority="high"' : ' loading="lazy"' ?> decoding="async">
+      <figcaption><b title="<?= h($w['titel']) ?>"><?= h($w['titel']) ?></b><span><?= h($w['jahr']) ?></span></figcaption>
+    </a>
+<?php
+}
+
 /** Seitenbild: texte/<seite>.jpg (auch jpeg, png, webp), z. B. texte/vita.jpg. Gibt den Pfad oder null zurück. */
 function seitenbild(string $key, string $texte): ?string
 {
@@ -395,6 +418,18 @@ if ($aktiv === 'werke' && $basis) {
         $werke = array_merge($werke, sammle($basis . DIRECTORY_SEPARATOR . $n, $basis, $n));
     }
 }
+// Großes Startbild: Der Dateiname eines Bildes aus dem Hauptordner steht in werke/_startbild.txt
+$hero = null;
+if ($werke && is_file($basis . '/_startbild.txt')) {
+    $name = trim(lade_text($basis . '/_startbild.txt'));
+    foreach ($werke as $nr => $w) {
+        if ($w['rel'] === $name && !str_contains($name, '/')) {
+            $hero = $w;
+            array_splice($werke, $nr, 1);
+            break;
+        }
+    }
+}
 $gruppen = []; // Rubrikname => Werke, Bilder ohne Rubrik zuerst
 foreach ($werke as $w) {
     $gruppen[$w['kat']][] = $w;
@@ -437,6 +472,8 @@ h1 a{text-decoration:none}
 .js .sub{overflow:hidden;max-height:calc(3em * (1 - var(--p)));opacity:calc(1 - var(--p) * 1.5);margin-top:calc(.6em * (1 - var(--p)))}
 .js .seiten{margin-top:calc(30px + (8px - 30px) * var(--p))}
 @media (min-width:601px){.js .kopf-nav{position:sticky;top:var(--kopfh,0px);z-index:4;background:var(--bg);margin:0 0 1.2em;padding:.8em 0 .7em;border-bottom:1px solid var(--line)}}
+/* Startbild: ganz sichtbar, so breit wie Platz ist, aber nie höher als das Fenster (--hoehe setzt das Script) */
+.hero{width:min(100%,calc(var(--hoehe,calc(100vh - 320px)) * var(--r)));margin-bottom:clamp(32px,5vw,64px)}
 .gruppe+.gruppe{margin-top:64px}
 .rubrik{font-size:13px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--fg);margin:0 0 20px}
 .galerie{display:flex;flex-wrap:wrap;gap:clamp(14px,2vw,28px)}
@@ -543,17 +580,32 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
 
 <main>
 <?php if ($aktiv === 'werke'): ?>
-<?php if (!$werke): ?>
+<?php if (!$werke && !$hero): ?>
   <p class="leer">Noch keine Bilder vorhanden. Lege Bilddateien (JPG, PNG oder WebP) in den Ordner „<?= h($ordner) ?>“ und je eine gleichnamige Textdatei dazu, siehe README.md.</p>
 <?php else: ?>
-<?php if (count($gruppen) > 1): // Sprungleiste: Werke (Auswahl) | Ordner 1 | Ordner 2 ... ?>
+<?php if (array_diff(array_keys($gruppen), [''])): // Sprungleiste nur für die Unterordner ?>
   <nav class="kopf kopf-nav" aria-label="Abschnitte">
-<?php foreach (array_keys($gruppen) as $n => $rubrik): ?>
-    <a href="#abschnitt-<?= $n ?>"><?= h($rubrik === '' ? ($werkeTitel !== '' ? $werkeTitel : 'Werke') : (string) $rubrik) ?></a>
+<?php foreach (array_keys($gruppen) as $n => $rubrik): if ($rubrik === '') continue; ?>
+    <a href="#abschnitt-<?= $n ?>"><?= h((string) $rubrik) ?></a>
 <?php endforeach; ?>
   </nav>
 <?php elseif ($werkeTitel !== ''): ?>
   <h2 class="kopf"><?= h($werkeTitel) ?></h2>
+<?php endif; ?>
+<?php if ($hero): werk_html($hero, true); ?>
+  <script>
+  (function () {
+    var bild = document.querySelector('.hero');
+    function passe() { // Höhe, die unter Kopf und Rubrikzeile im Fenster frei ist
+      var unterschrift = bild.querySelector('figcaption').offsetHeight;
+      var frei = window.innerHeight - (bild.getBoundingClientRect().top + window.pageYOffset) - unterschrift - 16;
+      bild.style.setProperty('--hoehe', Math.max(220, frei) + 'px');
+    }
+    passe();
+    window.addEventListener('resize', passe);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(passe);
+  })();
+  </script>
 <?php endif; ?>
 <?php foreach (array_keys($gruppen) as $n => $rubrik): $gruppe = $gruppen[$rubrik]; ?>
   <section class="gruppe" id="abschnitt-<?= $n ?>">
@@ -561,24 +613,7 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
     <h3 class="rubrik"><?= h((string) $rubrik) ?></h3>
 <?php endif; ?>
   <div class="galerie">
-<?php foreach ($gruppe as $w):
-    $bildUrl = fn(string $s) => '?' . h(http_build_query(['i' => $w['rel'], 's' => $s, 'v' => $w['v']]));
-    $thumb = $bildUrl('t');
-    $gross = $bildUrl('l');
-    $laenge = max($w['bw'], $w['bh']);
-    $srcset = '';
-    if ($laenge > GROESSEN['k']) { // zwei Vorschaugrößen, der Browser nimmt die passende (Breiten ohne Hochskalieren)
-        $breite = fn(int $stufe) => (int)round($w['bw'] * min(1, $stufe / $laenge));
-        $srcset = $bildUrl('k') . ' ' . $breite(GROESSEN['k']) . 'w, ' . $thumb . ' ' . $breite(GROESSEN['t']) . 'w';
-    }
-?>
-    <a class="item" href="<?= $gross ?>" style="--r:<?= $w['ratio'] ?>"
-       data-titel="<?= h($w['titel']) ?>"
-       data-meta="<?= h($w['meta']) ?>" data-text="<?= h($w['text']) ?>">
-      <img src="<?= $thumb ?>"<?php if ($srcset !== ''): ?> srcset="<?= $srcset ?>" sizes="(max-width:600px) 100vw, calc(<?= $w['ratio'] ?> * clamp(150px, 21vw, 260px) * 1.15)"<?php endif; ?> alt="<?= h($w['titel']) ?>" loading="lazy" decoding="async">
-      <figcaption><b title="<?= h($w['titel']) ?>"><?= h($w['titel']) ?></b><span><?= h($w['jahr']) ?></span></figcaption>
-    </a>
-<?php endforeach; ?>
+<?php foreach ($gruppe as $w) { werk_html($w); } ?>
   </div>
   </section>
 <?php endforeach; ?>
@@ -626,7 +661,7 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
   <span>© <?= date('Y') ?> <?= h($copyright !== '' ? $copyright : $titel) ?></span>
 </footer>
 
-<?php if ($aktiv === 'werke' && $werke): ?>
+<?php if ($aktiv === 'werke' && ($werke || $hero)): ?>
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Großansicht">
   <div class="buehne">
     <div class="zaehler" id="zaehler"></div>
