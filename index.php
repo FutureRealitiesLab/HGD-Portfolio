@@ -552,9 +552,9 @@ if ($aktiv === 'werke' && ($heute === '2026-12-16' || isset($_GET['geschenk'])))
 .band.hoch{--richtung:90deg;top:0;bottom:0;left:50%;width:clamp(44px,7vmin,84px);transform:translateX(-50%)}
 .band.quer{--richtung:180deg;left:0;right:0;top:50%;height:clamp(44px,7vmin,84px);transform:translateY(-50%)}
 .schleife{position:absolute;left:50%;top:50%;width:min(86vw,62vmin,520px);transform:translate(-50%,-42%);filter:drop-shadow(0 8px 14px rgba(0,0,0,.25))}
-.papier,.band,.schleife{transition:transform 1.3s cubic-bezier(.55,0,1,.45),opacity .9s ease .5s}
+.papier,.band,.schleife{transition:transform 2.6s cubic-bezier(.55,0,1,.45),opacity 1.8s ease 1s}
 .geschenk.weg{pointer-events:none}
-.weg .papier{opacity:0;transition:opacity 1.1s ease .35s}
+.weg .papier{opacity:0;transition:opacity 2.2s ease .8s}
 .weg .schleife{transform:translate(-50%,110vh) rotate(28deg)}
 .weg .band.hoch{transform:translate(-50%,105%)}
 .weg .band.quer{transform:translateY(60vh) rotate(-7deg);opacity:0}
@@ -577,25 +577,30 @@ if ($aktiv === 'werke' && ($heute === '2026-12-16' || isset($_GET['geschenk'])))
 </div>
 <script>
 (function () {
-  var g = document.getElementById('geschenk'), ab = Date.now() + 700, start = null;
+  var g = document.getElementById('geschenk'), ab = Date.now() + 1800, start = null, finger = null; // vorher passiert nichts
   // nur einmal pro Besuch (außer beim Ansehen mit ?geschenk)
   try {
     if (sessionStorage.getItem('ausgepackt') && location.search.indexOf('geschenk') < 0) { g.remove(); return; }
   } catch (e) {}
-  var arten = ['mousemove', 'pointerdown', 'wheel', 'touchmove', 'keydown', 'scroll', 'devicemotion'];
+  var arten = ['mousemove', 'click', 'wheel', 'touchmove', 'keydown', 'scroll', 'devicemotion'];
   function packeAus(e) {
-    if (e.type === 'mousemove') { // erst eine echte Bewegung zählt, und erst wenn man die Schleife gesehen hat
-      if (Date.now() < ab) return;
+    if (Date.now() < ab) return; // erst soll man die Schleife sehen
+    if (e.type === 'touchmove') { // Wischen erst ab einem Stück Weg
+      var t = e.touches[0];
+      finger = finger || [t.clientX, t.clientY];
+      if (Math.abs(t.clientX - finger[0]) + Math.abs(t.clientY - finger[1]) < 80) return;
+    }
+    if (e.type === 'mousemove') { // nur eine deutliche Mausbewegung zählt
       start = start || [e.clientX, e.clientY];
-      if (Math.abs(e.clientX - start[0]) + Math.abs(e.clientY - start[1]) < 40) return;
+      if (Math.abs(e.clientX - start[0]) + Math.abs(e.clientY - start[1]) < 250) return;
     }
     if (e.type === 'devicemotion') { // Handy schütteln oder kippen
       var a = e.acceleration;
-      if (Date.now() < ab || !a || Math.abs(a.x) + Math.abs(a.y) + Math.abs(a.z) < 4) return;
+      if (!a || Math.abs(a.x) + Math.abs(a.y) + Math.abs(a.z) < 9) return;
     }
     arten.forEach(function (n) { window.removeEventListener(n, packeAus); });
     g.classList.add('weg');
-    setTimeout(function () { g.remove(); }, 1800);
+    setTimeout(function () { g.remove(); }, 3400);
     try { sessionStorage.setItem('ausgepackt', '1'); } catch (x) {}
   }
   arten.forEach(function (n) { window.addEventListener(n, packeAus, { passive: true }); });
