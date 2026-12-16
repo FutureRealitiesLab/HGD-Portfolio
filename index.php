@@ -556,15 +556,20 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
 <script>
 (function () {
   var k = document.querySelector('header'), bahn = 260; // nach so vielen Pixeln Scrollen ist der Kopf ganz klein
+  var gross = 0; // Höhe des großen Kopfes
   function setze() {
-    var p = Math.min(1, Math.max(0, window.pageYOffset / bahn));
+    // Mit Sprungleiste beginnt das Verkleinern erst, wenn diese oben unter dem Kopf ankommt
+    var m = document.getElementById('nav-marke');
+    var start = m ? Math.max(0, m.getBoundingClientRect().top + window.pageYOffset - gross) : 0;
+    var p = Math.min(1, Math.max(0, (window.pageYOffset - start) / bahn));
     k.style.setProperty('--p', p.toFixed(3));
     document.body.style.setProperty('--kopfh', k.offsetHeight + 'px');
   }
   function mass() { // Platz für den festen Kopf (großer Zustand) und Ankerabstand (kleiner Zustand)
     var alt = k.style.getPropertyValue('--p') || '0';
     k.style.setProperty('--p', '0');
-    document.body.style.setProperty('--kopf', k.offsetHeight + 'px');
+    gross = k.offsetHeight;
+    document.body.style.setProperty('--kopf', gross + 'px');
     k.style.setProperty('--p', '1');
     var n = document.querySelector('.kopf-nav');
     document.body.style.setProperty('--anker', (k.offsetHeight + (n && getComputedStyle(n).position === 'sticky' ? n.offsetHeight : 0) + 16) + 'px');
@@ -574,6 +579,7 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
   mass();
   window.addEventListener('scroll', setze, { passive: true });
   window.addEventListener('resize', mass);
+  window.addEventListener('load', mass); // dann stehen auch Startbild und Sprungleiste
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(mass);
 })();
 </script>
@@ -583,15 +589,6 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
 <?php if (!$werke && !$hero): ?>
   <p class="leer">Noch keine Bilder vorhanden. Lege Bilddateien (JPG, PNG oder WebP) in den Ordner „<?= h($ordner) ?>“ und je eine gleichnamige Textdatei dazu, siehe README.md.</p>
 <?php else: ?>
-<?php if (array_diff(array_keys($gruppen), [''])): // Sprungleiste nur für die Unterordner ?>
-  <nav class="kopf kopf-nav" aria-label="Abschnitte">
-<?php foreach (array_keys($gruppen) as $n => $rubrik): if ($rubrik === '') continue; ?>
-    <a href="#abschnitt-<?= $n ?>"><?= h((string) $rubrik) ?></a>
-<?php endforeach; ?>
-  </nav>
-<?php elseif ($werkeTitel !== ''): ?>
-  <h2 class="kopf"><?= h($werkeTitel) ?></h2>
-<?php endif; ?>
 <?php if ($hero): werk_html($hero, true); ?>
   <script>
   (function () {
@@ -606,6 +603,16 @@ footer{padding-top:40px;padding-bottom:48px;font-size:13px;color:var(--mut);disp
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(passe);
   })();
   </script>
+<?php endif; ?>
+<?php if (array_diff(array_keys($gruppen), [''])): // Sprungleiste nur für die Unterordner ?>
+  <div id="nav-marke"></div>
+  <nav class="kopf kopf-nav" aria-label="Abschnitte">
+<?php foreach (array_keys($gruppen) as $n => $rubrik): if ($rubrik === '') continue; ?>
+    <a href="#abschnitt-<?= $n ?>"><?= h((string) $rubrik) ?></a>
+<?php endforeach; ?>
+  </nav>
+<?php elseif ($werkeTitel !== ''): ?>
+  <h2 class="kopf"><?= h($werkeTitel) ?></h2>
 <?php endif; ?>
 <?php foreach (array_keys($gruppen) as $n => $rubrik): $gruppe = $gruppen[$rubrik]; ?>
   <section class="gruppe" id="abschnitt-<?= $n ?>">
